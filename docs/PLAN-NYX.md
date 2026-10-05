@@ -1613,7 +1613,14 @@ resuelve la decisión. Detalle completo en
 ### 6. Documentación
 - [ ] 6.0 Transcribir este checklist a un documento persistente del repo (p. ej.
       `docs/NYX-TAREAS.md`).
-- [ ] 6.1 Pase completo de `CLAUDE.md` (intro, módulos, protocolos, convenciones).
+- [x] 6.1 Pase completo de `CLAUDE.md` (intro, módulos, protocolos, convenciones).
+      **Hecho el 5 oct 2026.** El recuadro de cabecera (registro fechado de Nyx) se queda; lo
+      de debajo pasa a ser la referencia del estado actual: qué es Nyx, módulos, comandos,
+      puente Go y nodo, convenciones, verificación en el TECNO y política de documentación,
+      todo contrastado con el repo (versiones de `libs.versions.toml`, ids de almacenamiento,
+      rutas). La crónica de Krypta que ocupaba ~675 líneas se movió **tal cual** a
+      `docs/krypta/HISTORIA-CLAUDE-krypta.md` en vez de borrarse: es el porqué de mucha
+      maquinaria heredada. CLAUDE.md pasa de 1402 a 789 líneas.
 - [x] 6.2 Pase de `docs/architecture.md` + secciones nuevas (tablón, Like/match,
       bloqueo/reporte, motor de avatar).
       **Hecho el 5 oct 2026**: reescrito como estado actual de Nyx (lo histórico queda en

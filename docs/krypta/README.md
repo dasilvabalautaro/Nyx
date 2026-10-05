@@ -18,3 +18,8 @@ commit con `Ported-from-Krypta` y en [../SYNC-KRYPTA.md](../SYNC-KRYPTA.md); lo 
 - El wake v2 del nodo también avisa por PeerID, o un like no despertaría al móvil.
 
 No se actualizan desde aquí: si Krypta los cambia, se vuelven a copiar al portar.
+
+**Excepción**: [HISTORIA-CLAUDE-krypta.md](HISTORIA-CLAUDE-krypta.md) no viene de upstream. Es la
+sección "What Krypta is" que el `CLAUDE.md` **de Nyx** heredó con el fork y que el pase 6.1 del
+plan (5 oct 2026) sacó de allí: la crónica de cómo se construyó la maquinaria, archivada tal
+cual.

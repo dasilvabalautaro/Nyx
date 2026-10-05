@@ -509,9 +509,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > [docs/SYNC-KRYPTA.md](docs/SYNC-KRYPTA.md) — see the plan's "Relación con Krypta a largo
 > plazo" section; the two repos share history. **Note for ports**: code hunks take the
 > `Krypta`→`Nyx` substitution. Doc hunks no longer apply blindly: since 5 Oct 2026 this file's
-> body, `architecture.md`, `PLAY-STORE.md` and the privacy policy are Nyx's own text, so port
-> their *content* by hand; the docs still listed as Krypta text at the end of this file
-> (manual, PRUEBAS, signaling plan) can still take the **un-rebranded** patch.
+> body, `architecture.md`, `PLAY-STORE.md`, `MANUAL.md` and the privacy policy are Nyx's own
+> text, so port their *content* by hand; the docs still listed as Krypta text at the end of
+> this file (PRUEBAS, signaling plan) can still take the **un-rebranded** patch.
 >
 > **Release signing** uses Nyx's own keystore (`~/keys/keys_apk/nyx.jks` via the git-ignored
 > `keystore.properties`) — never Krypta's, which would tie both products to one Play App
@@ -783,7 +783,7 @@ the current state and are edited in place.
   `app-arm64-v8a-debug.apk`) after any code change, so the author can share it. That APK is
   debug-signed **on purpose**: same signature as the author's build, so it installs over it
   without uninstalling (which would wipe the identity).
-- **Still Krypta text** (plan 6.6–6.8): [docs/MANUAL.md](docs/MANUAL.md),
+- **Still Krypta text** (plan 6.7–6.8):
   [docs/PRUEBAS-PENDIENTES.md](docs/PRUEBAS-PENDIENTES.md) (partly) and
   [docs/PLAN-senalizacion-descentralizada.md](docs/PLAN-senalizacion-descentralizada.md) (design
   still valid for Nyx except protocol IDs).

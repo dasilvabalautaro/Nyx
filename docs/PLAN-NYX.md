@@ -1650,8 +1650,14 @@ resuelve la decisión. Detalle completo en
       se describe en la Fase 6 del plan. **Revisar contra el requisito UGC** de que la
       monetización no incentive conductas objetables (nada de pagar por visibilidad que
       premie el spam, ni mecánicas de escasez que empujen a insistir).
-- [ ] 6.6 `docs/MANUAL.md`: pase de marca + sección de descubrimiento/likes/bloqueo
+- [x] 6.6 `docs/MANUAL.md`: pase de marca + sección de descubrimiento/likes/bloqueo
       (hoy describe un mensajero, no un producto de citas).
+      **Hecho el 5 oct 2026**: reescrito como manual de usuario de Nyx (tablón, perfil y
+      rostro, los cuatro estados del botón de interés, match, bloquear, denunciar, verificar,
+      datos, copia `.nybk`, ajustes) con los textos reales de la UI. Las partes técnica y de
+      Play, que duplicaban `architecture.md` y `PLAY-STORE.md`, quedan como resumen con
+      enlaces para no mantener tres copias. La comparativa con WhatsApp/Signal pasa a ser con
+      "la app de citas habitual" y Signal, en términos generales y con salvedad explícita.
 - [ ] 6.7 `docs/PRUEBAS-PENDIENTES.md`: vaciar y re-poblar con las pruebas en vivo de Nyx.
 - [ ] 6.8 `docs/PLAN-senalizacion-descentralizada.md`: nota de cabecera ("escrito para
       Krypta, vigente para Nyx salvo IDs de protocolo"); es diseño compartido y vigente,

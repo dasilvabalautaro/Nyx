@@ -1062,8 +1062,10 @@ Resultado completo en [docs/NYX-POLITICA-CONTENIDO.md](NYX-POLITICA-CONTENIDO.md
       — en ese orden, para que no hubiera manera de quedarse fuera. Verificado en el TECNO que
       el móvil mantiene conexión **con las dos cajas a la vez** (`ss` en ambas muestra la
       misma IP de origen) y que el diagnóstico dice `DHT: conectado` · `relay: OK` · `wake
-      activo`. **Falta** la prueba de failover en vivo (matar el primario y comprobar entrega
-      por el buzón del segundo). El redespliegue del primario con `report.go` se hizo el
+      activo`. **Failover verificado el 5 oct 2026** con el primario parado 74 s: la sonda de
+      ida y vuelta con la lista de dos nodos pasa por Secaucus, y la app arranca conectada
+      (DHT, relay y wake en Secaucus). Falta repetirlo con un mensaje real entre dos móviles
+      (PRUEBAS-PENDIENTES §6). El redespliegue del primario con `report.go` se hizo el
       mismo 2 sep, y `nyx-report`/`ban` operan ya sobre las dos cajas.
 - [ ] 1.19 **Alerta de egress en el panel de Vultr.** Es el único freno real al gasto: los
       topes de 1.12c acotan un circuito suelto y la concurrencia, pero relayv2 no tiene

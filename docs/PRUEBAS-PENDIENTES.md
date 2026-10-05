@@ -151,7 +151,24 @@ del sobre `C`, y el audio se tocó a ciegas el 2 sep, así que la voz es lo prim
 7. - [ ] **Llamada con el proceso muerto** (`force-stop`): timbra en el siguiente latido, o deja
      "📞 Llamada perdida" si ya caducó la invitación. Anotar cuál de los dos.
 
-## 6. Failover entre los dos nodos — **PENDIENTE (1 móvil + la Mac)**
+## 6. Failover entre los dos nodos — **LÓGICA VERIFICADA EN PRODUCCIÓN (5 oct 2026); falta con un mensaje real**
+
+**Hecho el 5 oct 2026** con el primario parado 74 s (16:14:19 → 16:15:33 UTC), sin mandar
+mensajes a nadie: el único contacto del TECNO es una persona real.
+
+- La sonda `TestMailboxRoundTripAgainstLiveNode` con **las dos líneas de `DEFAULT_BOOTSTRAP`**
+  como `MBX_ADDR` pasa igual que con los dos vivos: depósito y retirada en 1,95 s, payload y
+  remitente intactos. Con São Paulo apagado solo pudo hacerlo Secaucus, así que es el mismo
+  código del puente que usa el móvil (`MailboxPut` pasa al siguiente, `MailboxFetch` drena
+  todos) contra las cajas de producción.
+- **Arranque en frío de la app en el TECNO con el primario caído**: lista "conectado", y en el
+  Diagnóstico `DHT: conectado`, relay con el error de São Paulo pero `OK … 1 conn` (reserva en
+  Secaucus), `wake activo`, y el rendezvous encuentra a Lucia.
+- Primario rearrancado: mismo PeerID, mismos topes, y `check-nodes.sh` en verde en las dos.
+
+Lo que queda, para la sesión con dos móviles: hacer los pasos 1–5 de abajo con mensajes de
+verdad (receptor con la app cerrada), que añade lo único que la sonda no cubre: la app
+eligiendo el nodo al depositar y el aviso por wake desde Secaucus.
 
 *Plan 1.18 (antes §16).* No necesita a la colaboradora: basta un contacto cuya app esté cerrada.
 Para el primario **un rato**: avisar antes si hay alguien usando Nyx.
@@ -207,6 +224,8 @@ mirar en el Diagnóstico si la conexión sube a directa o se queda en relay, y c
 Por fecha, lo más reciente primero. El detalle está en
 [PRUEBAS-HISTORICO.md](PRUEBAS-HISTORICO.md) y en `CLAUDE.md`.
 
+- **5 oct 2026, failover**: primario parado 74 s; la sonda de ida y vuelta con la lista de dos
+  nodos pasa por Secaucus, y la app arranca conectada (DHT, relay en Secaucus, wake). Ver §6.
 - **5 oct 2026, TECNO**: sin el error `likes: … protocol not supported` en el Diagnóstico
   durante tres ciclos del bucle WAN (antes §14.6: lo causaba el nodo viejo). `FLAG_SECURE`
   acotado al chat: `screencap` sale negro dentro del chat y normal en la lista, también al

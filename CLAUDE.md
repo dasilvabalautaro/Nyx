@@ -444,8 +444,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > next in the list** — so a ban applied on one box only is bypassed by the stock client with no
 > effort, and since `QueryBoard` merges every node, the card stays visible to everyone. That is
 > why `ban` writing to every box is a correctness fix and not a convenience. The day-to-day is in
-> [infra/nyx-node/OPERACION.md](infra/nyx-node/OPERACION.md). Still open: the live failover test
-> (kill the primary, check delivery via the second's mailbox).
+> [infra/nyx-node/OPERACION.md](infra/nyx-node/OPERACION.md). **Failover verified on 5 Oct 2026**:
+> with the primary stopped for 74 s, the round-trip probe over the two-line bootstrap list went
+> through Secaucus, and the app cold-started connected (DHT, relay reservation and wake on
+> Secaucus). Still open: the same with a real message between two phones (PRUEBAS-PENDIENTES §6).
 >
 > **Facial hair drew something other than what you asked for (2 sep 2026, plan 4.17).** The
 > defect was inherited from the kit, so it was in `AvatarRenderer.kt` **and** its Python twin:

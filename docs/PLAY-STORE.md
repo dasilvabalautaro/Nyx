@@ -74,8 +74,7 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
       de CSAE**, qué es objetable en el tablón, que las conversaciones son E2EE y el operador
       no las lee, cómo denunciar, plazos de actuación. Lo exigen dos políticas a la vez (UGC y
       Child Safety Standards). La `TermsScreen` de la app tiene que enlazar a esta versión.
-- [ ] **Confirmar la dirección de contacto.** La política publica `info@vantix.click`, que era
-      la de Krypta. Si Nyx tiene otra, cambiarla en la §16 antes de publicar.
+- [x] **Dirección de contacto** (5 oct 2026): `info@4000msnm.com`, ya en la §16 de la política.
 
 ### Seguridad infantil (obligatoria para apps de citas, haya o no menores)
 - [ ] **Punto de contacto de seguridad infantil** (plan 0.5): correo real y atendido, y quien
@@ -156,11 +155,10 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
       la propia moderación. **El chat no se puede capturar con el gesto del móvil**
       (`FLAG_SECURE`): usa ⋮ → *Capturar pantalla*, que guarda en *Imágenes › Nyx*. Las demás
       pantallas se capturan normalmente.
-- [ ] **Monetización revisada contra UGC** (plan 6.5, `docs/MONETIZACION.md`): nada de pagar
-      por visibilidad que premie el spam, ni escasez que empuje a insistir. Si en la primera
-      versión no hay monetización, no hace falta, pero la tarjeta ya tiene un campo de
-      dirección de propinas (`tipAddress`, sin UI todavía), así que conviene decidirlo antes
-      de exponerlo.
+- [x] **Monetización revisada contra UGC** (5 oct 2026, [MONETIZACION.md](MONETIZACION.md)):
+      la primera versión sale **sin monetización**, así que no hay perfil de pagos, ni Billing,
+      ni nada que declarar en la seguridad de los datos. La propina `tipAddress` queda
+      descartada (riesgo de citas compensadas); cerrarla en el lector es la tarea 4.18.
 
 ## No bloquea Play, pero sí abrir al público
 

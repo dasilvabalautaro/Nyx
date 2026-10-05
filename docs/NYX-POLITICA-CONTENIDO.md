@@ -117,8 +117,10 @@ Estas se integran en las fases correspondientes; aquí quedan juntas para no per
 - [ ] **Formulario Child Safety Standards** en Play Console.
 - [ ] **Age-gate antes de las funciones de emparejamiento** en concreto (el plan ya lo
       tenía para toda la app, que cumple de sobra).
-- [ ] **Revisar `docs/MONETIZACION.md`** contra el requisito de que la monetización no
-      incentive conductas objetables.
+- [x] **Revisar `docs/MONETIZACION.md`** contra el requisito de que la monetización no
+      incentive conductas objetables. *(5 oct 2026: sin monetización al lanzar; nada de pagar
+      por visibilidad ni por alcanzar a alguien; propina en el perfil descartada por el riesgo
+      de citas compensadas.)*
 - [ ] **Ficha de tienda sin léxico adulto**: revisar título, descripción corta y larga,
       capturas y textos in-app.
 

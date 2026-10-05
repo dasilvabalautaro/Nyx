@@ -778,6 +778,9 @@ the current state and are edited in place.
   ([docs/politica-privacidad.html](docs/politica-privacidad.html)) and the Play data-safety form
   must say the same thing — change one, change the other.
 - **Krypta sync:** every upstream fix triaged goes in [docs/SYNC-KRYPTA.md](docs/SYNC-KRYPTA.md).
+- **Monetization:** [docs/MONETIZACION.md](docs/MONETIZACION.md) — launch with none; any paid
+  feature must be local to the phone (purchases are tied to a Google account, never to a
+  PeerID), and the board card's `tipAddress` is ruled out.
 - **Live-test tracking:** what is implemented and unit/probe-tested but not yet confirmed on
   real phones goes in [docs/PRUEBAS-PENDIENTES.md](docs/PRUEBAS-PENDIENTES.md), written as a
   session script with exact steps and expected result; move items to its "Ya verificado en

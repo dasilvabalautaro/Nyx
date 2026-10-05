@@ -85,6 +85,11 @@ Decisiones de producto ya tomadas con el usuario (no reabrir):
    conveniencia de pago, sin dark patterns, sin pagar por seguridad) + micro-aportes
    (Play Billing para el nivel de soporte a la app, y una dirección de propina P2P
    opcional y pasiva en el perfil, fuera del alcance de pago de Play).
+   **Revisado el 5 oct 2026** (ver [MONETIZACION.md](MONETIZACION.md)): la primera versión
+   sale **sin monetización**; después, "Apoya a Nyx" con Play Billing y solo extras locales.
+   La propina en el perfil queda **descartada** (en una app de citas se lee como citas
+   compensadas y facilita la estafa romántica), igual que cobrar por funciones de red, que
+   exigiría atar compras a PeerIDs en un servidor.
 8. **Distribución: solo Google Play** (*decisión del 14 ago 2026*). Nyx se publica
    exclusivamente en Play. **F-Droid queda fuera del plan por completo**: no es un canal
    secundario, no es un plan B, no se contempla. En consecuencia, `infra/fdroid-repo/`
@@ -1575,6 +1580,11 @@ resuelve la decisión. Detalle completo en
       con vello facial, ninguna más — que es la comprobación de que no hubo deriva) y
       `identidades-casi-iguales.png`. Verificado en el TECNO: perilla y bigote se dibujan como
       dicen, y el desplegable se contrae al dibujar.
+- [ ] 4.18 **Cerrar `tipAddress` del todo** (de la decisión de monetización del 5 oct 2026):
+      el lector de tarjetas debe **ignorar** el campo de una tarjeta ajena (otro cliente puede
+      rellenarlo) y la app no debe publicarlo nunca. Se queda en el formato `P1` para no
+      romper tarjetas ya publicadas. Hoy no hay riesgo inmediato: ninguna pantalla lo muestra
+      ni deja rellenarlo.
 
 ### 5. Identidad visual
 - [x] 5.1 Nueva paleta — hecha el 2 sep 2026, y **no eligiendo 60 valores a ojo**: se parte
@@ -1648,10 +1658,14 @@ resuelve la decisión. Detalle completo en
       1, keystore propio). Lo nuevo que encontró: el formulario de Seguridad de los datos **ya
       no puede decir "no recopilamos nada"** como Krypta, porque el tablón envía datos al
       servidor; y en esta Mac no está instalado el aviso de denuncias de cada 6 h.
-- [ ] 6.5 `docs/MONETIZACION.md` (nuevo): Freemium Humanizado + micro-aportes, tal como
+- [x] 6.5 `docs/MONETIZACION.md` (nuevo): Freemium Humanizado + micro-aportes, tal como
       se describe en la Fase 6 del plan. **Revisar contra el requisito UGC** de que la
       monetización no incentive conductas objetables (nada de pagar por visibilidad que
       premie el spam, ni mecánicas de escasez que empujen a insistir).
+      **Hecho el 5 oct 2026**, decidido con el autor: lanzamiento **sin monetización**;
+      después "Apoya a Nyx" (Play Billing, aporte voluntario con extras locales). Descartados,
+      con su motivo escrito: ver quién te dio "me interesa" de pago, visibilidad o categorías
+      de pago, límites mayores y la propina `tipAddress` (tarea 4.18).
 - [x] 6.6 `docs/MANUAL.md`: pase de marca + sección de descubrimiento/likes/bloqueo
       (hoy describe un mensajero, no un producto de citas).
       **Hecho el 5 oct 2026**: reescrito como manual de usuario de Nyx (tablón, perfil y

@@ -1063,8 +1063,8 @@ Resultado completo en [docs/NYX-POLITICA-CONTENIDO.md](NYX-POLITICA-CONTENIDO.md
       el móvil mantiene conexión **con las dos cajas a la vez** (`ss` en ambas muestra la
       misma IP de origen) y que el diagnóstico dice `DHT: conectado` · `relay: OK` · `wake
       activo`. **Falta** la prueba de failover en vivo (matar el primario y comprobar entrega
-      por el buzón del segundo) y, aparte, redesplegar el primario: arrancó el 21 ago y **no
-      lleva `report.go`**, así que hoy las denuncias las recoge siempre Secaucus.
+      por el buzón del segundo). El redespliegue del primario con `report.go` se hizo el
+      mismo 2 sep, y `nyx-report`/`ban` operan ya sobre las dos cajas.
 - [ ] 1.19 **Alerta de egress en el panel de Vultr.** Es el único freno real al gasto: los
       topes de 1.12c acotan un circuito suelto y la concurrencia, pero relayv2 no tiene
       límite agregado y quien abuse puede reconectar. Sin la alerta, un abuso se descubre
@@ -1237,8 +1237,8 @@ Resultado completo en [docs/NYX-POLITICA-CONTENIDO.md](NYX-POLITICA-CONTENIDO.md
       la clave privada, no es un caché. Más un aviso (`aviso/instalar.sh`, LaunchAgent cada 6 h)
       que **solo suena cuando el número crece**: repetirlo a diario enseña a ignorarlo. Manual
       del operador en [infra/nyx-node/MODERACION.md](../infra/nyx-node/MODERACION.md).
-      *Falta el redespliegue del nodo con esto (va con PRUEBAS-PENDIENTES §14), y la mitad de
-      cliente: clave del operador, cifrado del sobre, puente Go y UI — eso es 4.4/4.4b.*
+      *Redesplegado en los dos nodos el 2 sep 2026 (el primario había arrancado el 21 ago sin
+      `report.go`); la mitad de cliente es 4.4/4.4b, también hecha.*
 - [x] 3.11 Cerrar con entrada en `CLAUDE.md`.
 - [x] 3.14 **Redesplegar el nodo** con `board.go`/`like.go` (y los topes del relay de 1.12c).
       **Hecho el 21 ago 2026**, y en un solo despliegue: el mismo binario lleva el tablón, los
@@ -1358,14 +1358,14 @@ resuelve la decisión. Detalle completo en
       formateo *y* de punta a punta sobre lo que sale por la red.
       (c) Un fallo de entrega **devuelve el texto en claro**, para que la UI pueda ofrecer la
       exportación local en vez de dejar al usuario creyendo que su denuncia llegó a alguien.
-      *Falta: el redespliegue del nodo y el respaldo de la clave del operador fuera de la
-      máquina.*
-- [ ] 4.4-original Mecanismo de reporte que cumpla la política UGC de Play: bloqueo inmediato +
+      *Nodo redesplegado en ambas cajas (2 sep 2026). Falta solo el respaldo de la clave del
+      operador fuera de la máquina.*
+- [x] 4.4-original *(Absorbida por 4.4 + 4.4b + 3.13; se conserva el enunciado.)* Mecanismo de reporte que cumpla la política UGC de Play: bloqueo inmediato +
       evidencia (PeerID, fragmento de conversación, nota libre) **enviada al operador como
       sobre cifrado** (con capacidad de expulsar el PeerID del tablón), más exportación
       local para el usuario. Documentar el alcance real: se modera el tablón, no las
       conversaciones E2EE.
-- [~] 4.4b **Denunciar desde cada pieza de contenido — hecho el 23 ago 2026** en los dos
+- [x] 4.4b **Denunciar desde cada pieza de contenido — hecho el 23 ago 2026** en los dos
       sitios que existen hoy: el menú ⋮ del chat y la **pulsación larga sobre un mensaje
       recibido** (sobre uno propio no aparece: denunciarse a uno mismo no tiene sentido). Los
       dos abren el mismo diálogo, porque el destinatario de la denuncia es la persona y no el
@@ -1374,7 +1374,8 @@ resuelve la decisión. Detalle completo en
       la casilla de adjuntar era lo último visible en una pantalla de 1600 px, así que se podía
       autorizar y confirmar **sin haber visto nunca** el fragmento — la garantía se quedaba en
       adorno. Ahora marcarla desplaza el diálogo hasta la vista previa.
-      *Falta la tarjeta del tablón, que depende de 4.8.*
+      *La tarjeta del tablón llegó con 4.8 (24 ago 2026), sin fragmento: `allowExcerpt = false`
+      en `DiscoveryScreen`.*
 - [x] 4.5 **`AgeGate.kt` — hecho el 23 ago 2026.** Autodeclaración 18+ al primer arranque,
       preferencia en `nyx_settings` (patrón `AppLock`/`ThemePreference`), decisiones puras
       extraídas y cubiertas por `AgeGateTest` (5).
@@ -1613,14 +1614,31 @@ resuelve la decisión. Detalle completo en
 - [ ] 6.0 Transcribir este checklist a un documento persistente del repo (p. ej.
       `docs/NYX-TAREAS.md`).
 - [ ] 6.1 Pase completo de `CLAUDE.md` (intro, módulos, protocolos, convenciones).
-- [ ] 6.2 Pase de `docs/architecture.md` + secciones nuevas (tablón, Like/match,
+- [x] 6.2 Pase de `docs/architecture.md` + secciones nuevas (tablón, Like/match,
       bloqueo/reporte, motor de avatar).
-- [ ] 6.3 `docs/politica-privacidad.html`: divulgación explícita del tablón (el nodo y
+      **Hecho el 5 oct 2026**: reescrito como estado actual de Nyx (lo histórico queda en
+      `CLAUDE.md` y git). Contrastarlo con el código sacó dos cosas. (a) **La puerta de edad
+      iba detrás de la rama de llamada** desde que se escribió (6ec302b), al revés de lo que
+      decían su comentario, el commit y `CLAUDE.md`. Sin efecto práctico, porque sin contactos
+      no puede haber llamada, pero el código no cumplía lo que documentaba: se movió arriba.
+      (b) `DiscoveryTopic` tiene tests pero **ningún uso en producción**: el tablón consulta
+      la categoría `citas` directamente al nodo.
+- [x] 6.3 `docs/politica-privacidad.html`: divulgación explícita del tablón (el nodo y
       otros usuarios ven en claro lo que se publica, incluido el avatar, durante el
       TTL), reconciliar §10 menores con el gate 18+, describir bloqueo/reporte.
-- [ ] 6.4 `docs/PLAY-STORE.md`: bloqueo y denuncia como bloqueantes, gate de edad como
+      **Hecho el 5 oct 2026**: reescrita entera para Nyx (16 secciones). Además de lo pedido:
+      tabla de qué ve cada nodo y cuánto lo guarda (buzón 7 d, tarjeta 48 h, "me interesa"
+      30 d, denuncias 180 d), que los nodos están en Brasil y EE. UU., que el nodo puede
+      deducir qué PeerID se conocen por el punto de cita, el doble ratchet contado igual que
+      en la Ayuda, y la base cifrada. Falta publicarla (6.9) y confirmar el correo de contacto,
+      que sigue siendo el de Krypta.
+- [x] 6.4 `docs/PLAY-STORE.md`: bloqueo y denuncia como bloqueantes, gate de edad como
       limitación declarada, formulario Child Safety Standards, ficha revisada sin léxico
       adulto, y qué puede moderar el operador (tablón sí, conversaciones E2EE no).
+      **Hecho el 5 oct 2026**: reescrito para Nyx desde cero (registro de versiones empieza en
+      1, keystore propio). Lo nuevo que encontró: el formulario de Seguridad de los datos **ya
+      no puede decir "no recopilamos nada"** como Krypta, porque el tablón envía datos al
+      servidor; y en esta Mac no está instalado el aviso de denuncias de cada 6 h.
 - [ ] 6.5 `docs/MONETIZACION.md` (nuevo): Freemium Humanizado + micro-aportes, tal como
       se describe en la Fase 6 del plan. **Revisar contra el requisito UGC** de que la
       monetización no incentive conductas objetables (nada de pagar por visibilidad que
@@ -1631,7 +1649,7 @@ resuelve la decisión. Detalle completo en
 - [ ] 6.8 `docs/PLAN-senalizacion-descentralizada.md`: nota de cabecera ("escrito para
       Krypta, vigente para Nyx salvo IDs de protocolo"); es diseño compartido y vigente,
       no historia.
-- [ ] 6.8b `docs/SYNC-KRYPTA.md` (nuevo): commit de Krypta / cómo se aplicó en Nyx
+- [x] 6.8b `docs/SYNC-KRYPTA.md` (nuevo, en uso desde la sincronización del 24 sep 2026): commit de Krypta / cómo se aplicó en Nyx
       (portado, no aplica, pendiente). Ver "Relación con Krypta a largo plazo".
 - [ ] 6.9 Publicar la política de privacidad de Nyx en una URL propia (requisito de la
       ficha de Play).

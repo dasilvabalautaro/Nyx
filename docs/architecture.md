@@ -1,656 +1,343 @@
-# Arquitectura de Krypta — estado actual
+# Arquitectura de Nyx — estado actual
 
-> Documento vivo. Refleja **lo que existe en el repo ahora**, no el diseño objetivo
-> completo (ese está en [PLAN-senalizacion-descentralizada.md](PLAN-senalizacion-descentralizada.md)).
-> Última actualización: 2 jul 2026 (wake integrado en el nodo + Foreground Service con
-> notificaciones — recibir con la app cerrada; el mismo día: buzón E2EE store-and-forward,
-> verificado en vivo).
+> Documento vivo: describe **lo que hay en el repo ahora**. Última revisión completa:
+> **5 oct 2026** (plan 6.2), sobre la build que lleva el doble ratchet (DB v9).
+>
+> Dónde está el resto: el **porqué** del transporte descentralizado (rendezvous, DHT, relay,
+> buzón) en [PLAN-senalizacion-descentralizada.md](PLAN-senalizacion-descentralizada.md),
+> escrito para Krypta y vigente salvo los IDs de protocolo; el **plan de producto** en
+> [PLAN-NYX.md](PLAN-NYX.md); el diseño criptográfico heredado de Krypta en
+> [krypta/](krypta/) (ratchet, buzón ciego, especificación del protocolo, modelo de
+> seguridad); el motor de avatar en [avatar/INTEGRACION-NYX.md](avatar/INTEGRACION-NYX.md); la
+> operación de los nodos en [../infra/nyx-node/OPERACION.md](../infra/nyx-node/OPERACION.md) y
+> la moderación en [../infra/nyx-node/MODERACION.md](../infra/nyx-node/MODERACION.md).
+> El historial de cómo se llegó a cada pieza vive en `CLAUDE.md` y en git, no aquí.
 
 ## Resumen
 
-Krypta es una mensajería P2P E2EE para **WAN** en Android nativo (Kotlin + Compose).
-El proyecto está en fase de **esqueleto multi-módulo**: compila, la inyección de
-dependencias (Hilt) funciona, persiste con Room y arranca en dispositivo. La lógica de
-red (libp2p, DHT, relay, buzón, wake) está como `TODO` mapeado a las fases del plan.
+Nyx es una app Android (Kotlin + Jetpack Compose) para **conocer gente, solo 18+**, construida
+sobre el transporte P2P cifrado de Krypta, su proyecto hermano. Hay dos superficies con
+régimen de privacidad opuesto:
+
+| Superficie | Qué viaja | Quién lo ve |
+|---|---|---|
+| **Conversación** (texto, fotos, archivos, notas de voz, llamadas) | Cifrado de extremo a extremo, con secreto hacia adelante | Solo los dos extremos |
+| **Tablón** (tarjeta: apodo, edad, intereses, bio, avatar dibujado) | **En claro**, a propósito: ser descubrible es su función | Los nodos y cualquier usuario, 48 h como máximo |
+
+La regla que une las dos es el **doble consentimiento**: un "me interesa" recibido nunca abre
+la conversación (`Like.canMessage`); solo el match la abre, y al cerrarse crea el contacto.
+
+No hay servidor central de conversaciones ni cuentas. La identidad es un par Ed25519 en el
+teléfono; el **PeerID** es su clave pública. La infraestructura son **dos nodos** propios
+(go-libp2p) que hacen de bootstrap de la DHT, relay, buzón, wake, tablón, bandeja de likes y
+buzón de denuncias.
 
 ## Módulos Gradle
 
-| Módulo | Namespace | Responsabilidad | Estado |
-|--------|-----------|-----------------|--------|
-| `:app` | `chat.neto.krypta` | UI Compose Material 3 con identidad teal (conversaciones · chat · ajustes), `ChatViewModel` (`@HiltViewModel`), `KryptaApplication`/`MainActivity`, `KryptaForegroundService` (nodo + wake vivos con la app cerrada, notificaciones) | UI rediseñada (jul 2026) |
-| `:core` | `chat.neto.krypta.core` | Dominio puro: interfaces SOLID + modelos. Sin Android components ni framework de DI | Definido |
-| `:data` | `chat.neto.krypta.data` | Persistencia Room (DB v4 con migraciones reales) + repos + `DataModule` (Hilt) | Funcional |
-| `:native-bridge` | `chat.neto.krypta.nativebridge` | Wrapper Kotlin/JNI sobre el AAR de go-libp2p + Foreground Service | **Host libp2p funcional** (spike) |
-| `:p2p-signaling` | `chat.neto.krypta.p2p` | Rendezvous (HKDF real) + orquestación de señalización | Parcial |
-
-### Grafo de dependencias
+| Módulo | Namespace | Responsabilidad |
+|--------|-----------|-----------------|
+| `:app` | `chat.neto.nyx` | UI Compose, ViewModels, servicio en primer plano, avisos, motores de audio/vídeo, `AvatarRenderer`, preferencias de producto (`AgeGate`, `MyProfilePrefs`, `BoardNames`, `AppLock`, `ThemePreference`) |
+| `:core` | `chat.neto.nyx.core` | Dominio puro: interfaces, modelos y la lógica de decisión que merece test en JVM (`LikeState`, `ReportDraft`, `BoardCard`, la mitad Android-free del avatar) |
+| `:data` | `chat.neto.nyx.data` | Room sobre **SQLCipher** (v9), DAOs, migraciones, repositorios, clave de la base envuelta por el Keystore |
+| `:native-bridge` | `chat.neto.nyx.nativebridge` | `Libp2pNode`: envoltorio Kotlin sobre el AAR gomobile de go-libp2p; identidad (`IdentityStore` + `KeystoreKeyWrapper`) |
+| `:p2p-signaling` | `chat.neto.nyx.p2p` | Orquestación: `ChatService`, `CallService`, `LikeService`, `BoardService`, `ReportService`, ratchet, rendezvous, cifrado, sobres, respaldo |
 
 ```
-        :app
-       /  |  \  \
-:p2p-signaling :data  :native-bridge   :core
-       |   \            /                ^
-       |    `-> :native-bridge ----------'
-       `-----------------> :core --------'
-:data -----------------------------------'
+:app ──► :core, :data, :p2p-signaling, :native-bridge
+:p2p-signaling ──► :core, :native-bridge
+:data ──► :core
+:native-bridge ──► :core
 ```
 
-Regla: las **interfaces** viven en `:core`; las implementaciones concretas se inyectan
-con Hilt (`@Binds`/`@Provides` en `SingletonComponent`). Esto mantiene los módulos
-desacoplados y testeables.
+Las **interfaces** viven en `:core` y las implementaciones se inyectan con Hilt (`@Binds`/
+`@Provides` en `SingletonComponent`), así que cada pieza se prueba en JVM con fakes. El criterio
+para repartir código entre `:core` y `:app` es **qué necesita Android**, porque eso decide dónde
+se puede probar: lo que puede vivir sin `android.*` va a `:core` y se cubre con
+`testDebugUnitTest`.
 
-## Componentes clave
+## Identidad y claves
 
-### `:core` (contratos del dominio)
-- `ISignalingService` — abstracción de la capa P2P que reemplaza al `DiscoveryService`
-  mDNS. Expone `events: Flow<SignalingEvent>` + `start/stop/announce/send`.
-- `IDiscoveryService` — descubrimiento; mDNS queda como opción LAN.
-- `MessageRepository`, `ContactRepository` — persistencia del dominio.
-- `MessageCipher` — cifrado autenticado E2EE de los payloads (impl en :p2p-signaling).
-- `KeyExchange` — acuerdo de claves: `localPeerId()` + `sharedSecretWith(peerId)` (ECDH).
-- `MessageRepository` / `ContactRepository` — persistencia (impl Room en :data);
-  `ContactRepository.findByPeerId` resuelve mensajes entrantes.
-- Modelos: `Message` (contenido siempre como `ByteArray` cifrado), `Contact`
-  (con `peerId` libp2p + `sharedSecret` semilla del rendezvous y del cifrado + `verified`,
-  flag anti-MITM tras cotejar el número de seguridad),
-  `MessageStatus` (`PENDING→SENT→READ`/`FAILED`; la burbuja propia muestra "enviando…/
-  enviado/leído/no enviado", y un mensaje **no enviado** es tocable para **reintentar**).
+- **Identidad**: Ed25519 generada en el primer arranque. `IdentityStore` la guarda **envuelta
+  con una clave AES del Android Keystore** (pref `ed25519_wrapped`); una copia en claro de una
+  build antigua se migra sola al primer arranque.
+- **Secreto por contacto**: X25519 ECDH entre tu privada (convertida de Ed25519) y la pública
+  embebida en el PeerID del contacto (`Libp2pKeyExchange` → `Bridge.sharedSecretFor`). Por eso
+  dar de alta a alguien solo pide su PeerID. **No se guarda**: `RoomContactRepository` lo
+  deriva al leer (desde la v6), porque el valor almacenado bastaba para descifrar todo el
+  historial.
+- **Anti-MITM**: el intercambio no tiene MITM en la matemática; el único vector es sustituir el
+  PeerID en el canal por el que se comparte. `SafetyNumber` (60 dígitos de
+  `SHA-256(dominio ‖ PeerID menor ‖ PeerID mayor)`, simétrico) y el QR `nyx:verify:<PeerID>`
+  lo cubren; `Contact.verified` lo recuerda.
+- **Respaldo**: `IdentityBackup` → archivo `.nybk` = `"NYXB1" ‖ salt ‖ nonce ‖ AES-256-GCM`,
+  clave PBKDF2-HMAC-SHA256 (310 000 iteraciones) de la frase del usuario, magic como AAD. Lleva
+  la identidad y la lista de contactos; los secretos se re-derivan al importar. La identidad
+  importada rige al reiniciar el proceso. `allowBackup="false"`: no hay copia en Google Drive.
 
-### `:app` (UI)
-- `ChatViewModel` (`@HiltViewModel`) sobre `ChatService`: `contacts` (StateFlow),
-  `messages(contact)` (descifra para mostrar), `send`, `addContact`.
-- `KryptaForegroundService` — **servicio en primer plano real** (Fase 5): `startForeground`
-  (tipo **`specialUse`**, `START_STICKY`) y arranca `ChatService.start()` (idempotente).
-  Mantiene vivos el nodo y el stream de wake; **ya no postea avisos** — eso es de
-  `IncomingNotifier` (ver más abajo), porque este servicio puede no existir en un proceso
-  revivido solo por el latido y ahí se perdían mensajes y llamadas en silencio.
-  La pantalla de chat tiene un botón **escudo → "Verificar identidad"** con dos vías: el
-  **número de seguridad** ([SafetyNumber], para cotejar de viva voz) y **QR** (`QrCode` +
-  `zxing-android-embedded`): cada uno muestra su QR —que codifica `krypta:verify:<propio
-  PeerID>`— y escanea el del otro; la app compara el PeerID escaneado con el guardado para
-  ese contacto → si coincide marca `verified`, si no avisa de posible suplantación. Insignia
-  de escudo en la lista y el chat, y un **banner "identidad sin verificar"** en el chat
-  (clicable → abre la verificación) mientras el contacto no esté verificado. Re-añadir el
-  mismo PeerID conserva la verificación; si el PeerID cambia, se resetea. ZXing es FOSS (sin
-  dependencias de Google).
-  Las notificaciones se centralizan en `KryptaNotifications`: canal **mensajes** (v2,
-  IMPORTANCE_HIGH → heads-up + sonido + vibración, con badge), canal **servicio** (v2,
-  IMPORTANCE_LOW, `showBadge=false` para que el ongoing no sume al conteo del icono) y canal
-  **llamadas** (v1, sin sonido de canal: el timbre lo pone `IncomingNotifier`). Cada
-  notificación de mensaje lleva un **deep-link** (`EXTRA_OPEN_CONTACT`) que abre su
-  conversación (MainActivity `singleTop` + `onNewIntent` → estado Compose → `KryptaApp`
-  navega al contacto).
+## Conversación: de la tecla al otro teléfono
 
-  **Quién postea (revisado 13 ago 2026)**: el dueño es `IncomingNotifier` (@Singleton en
-  `:app`), enganchado desde `KryptaApplication.onCreate`, **no** desde el servicio en primer
-  plano. El motivo es el fallo "llegó el mensaje pero no sonó nada": el aviso lo posteaba el
-  FGS coleccionando `ChatService.incoming`, un `SharedFlow` con `replay = 0` que **descarta en
-  silencio** lo emitido sin suscriptores — y cuando el OEM mata el proceso y lo revive **solo
-  la alarma del latido**, el FGS no existe, así que el mensaje se retiraba del buzón, se
-  persistía, se confirmaba al nodo (borrándolo allí) y el aviso se perdía **para siempre**.
-  Ahora `ChatService.setIncomingNotifier` es un gancho directo invocado en el sitio tras
-  persistir (mismo patrón que `setMailboxProcessor`), y vive en la Application, que existe en
-  cualquier arranque del proceso (Activity, servicio o `BroadcastReceiver`). `IncomingNotifier`
-  inyecta además `CallService` por lo mismo: era el único suscriptor de `callSignals`, solo lo
-  instanciaba el FGS, y un `invite` recibido por buzón en un proceso revivido por la alarma se
-  descartaba sin timbrar. Otros dos arreglos del mismo repaso: `ChatService.pollOnce` (el
-  latido) llamaba a `connectDht` con `bootstrapAddr` **vacío** en ese proceso revivido —y sin
-  host nativo, con lo que `startDht` era un no-op silencioso—, así que ahora hace `start()` y
-  cae al bootstrap persistido; y `HeartbeatReceiver` relanza el FGS.
+### Sobres
+`MessageEnvelope` es el formato de aplicación **dentro** del cifrado: cabecera por líneas +
+cuerpo binario. Tipos:
 
-  **Cuándo se calla**: solo si tienes **esa misma** conversación delante
-  (`IncomingNotifier.setVisibleConversation`, que fija `ChatScreen` con un `DisposableEffect`).
-  Antes bastaba con tener la app abierta en cualquier pantalla (`if (uiVisible) return`), así
-  que un mensaje de otro contacto llegaba sin sonar estando en la lista o en otro chat.
+| Tipo | Uso |
+|---|---|
+| `T` / `I` | Texto / imagen en línea (≤58 KiB, JPEG o WebP si tiene alfa) |
+| `F` / `K` | Meta / trozo (48 KiB) de archivo; también notas de voz y GIF |
+| `R` | Acuse de lectura |
+| `C` | Señal de llamada (invite/accept/reject/hangup/busy + clave de llamada) |
+| `V` | Anuncio de versión de protocolo del emisor |
+| `Y` | Respuesta a un mensaje; **solo puede envolver contenido**, nunca un `L` |
+| `L` | "Me interesa" (`L\n<ts>`): sin id ni cuerpo; único sobre aceptado de desconocidos |
+| `D` | Descriptor local de archivo; no viaja |
 
-  **Contenido**: `Notification.MessagingStyle` acumula los últimos 6 mensajes por contacto en
-  una sola notificación (antes cada mensaje nuevo borraba el texto del anterior) y cada uno
-  vuelve a sonar (sin `setOnlyAlertOnce`).
+### Cifrado y secreto hacia adelante
+- **Doble ratchet por épocas** (`Ratchet`, función pura; `RatchetSessions`, con el
+  almacenamiento): la época 0 se deriva del secreto de la pareja, así que cualquiera escribe
+  primero sin ronda previa; cada mensaje propone la clave de la época siguiente y se avanza en
+  cuanto se tienen las dos públicas. Clave por mensaje de un solo uso, privada de época borrada
+  tras derivar su raíz. Diseño y desviaciones respecto a Signal en
+  [krypta/DISENO-ratchet.md](krypta/DISENO-ratchet.md).
+- **Dos garantías viven en `RatchetSessions`**: el guardado del mensaje va **dentro de la misma
+  transacción** que el avance del ratchet (si no, una reentrega del buzón sería indescifrable),
+  y hay **exclusión por conversación** (sin ella, dos envíos cruzados reutilizaban clave y nonce
+  de AES-GCM).
+- **Se enciende por contacto**: el sobre `V` anuncia la versión de cada lado
+  (`contacts.peerProtocol`, nunca baja). Con quien no ha anunciado, la clave sigue siendo la
+  estática `HKDF(secreto, …)` de `AesGcmMessageCipher`. `ChatService.RATCHET_SEND` es el
+  interruptor de emergencia.
+- **Relleno** (`Padding`): tramos de 160 B (≤4 KiB) y 1 KiB (≤64 KiB) dentro del cifrado, para
+  que el nodo no distinga un acuse de un "hola" por el tamaño.
 
-  **Limpieza al abrir la app**: `ProcessLifecycleOwner.onStart` → `cancelAllMessages`, que
-  barre **todo** el canal de mensajes (bandeja y conteo del icono a cero) sin tocar el
-  permanente del servicio —cancelarlo mataría el FGS— ni una llamada sonando. Va en dos
-  pasadas, **hijas primero**, porque a partir de 4 avisos el sistema añade una cabecera de
-  grupo propia (`ranker_group`) que se recrea si se retira antes que sus hijas. Los **no
-  leídos por contacto no se tocan**: viven en Room (`observeUnreadCounts` = entrantes en
-  DELIVERED) y solo los borra entrar en la conversación (`markIncomingRead`), así que la lista
-  de conversaciones conserva su badge tal cual.
+### Transporte
+1. **Directo**: stream `/nyx/msg/1.0.0` al PeerID del contacto (admite conexiones por relay,
+   `WithAllowLimitedConn`). La lectura entrante está acotada a 1 MiB.
+2. **Buzón** si el directo falla: depósito en el **primer nodo que acepte**. Con contactos en
+   protocolo ≥ 2 es **ciego** (`/nyx/mbx/put/2.0.0`): se deposita bajo
+   `MailboxLabel = HKDF(secreto, "nyx-mbx:" ‖ semana ‖ sentido)`, sin PeerID de remitente ni de
+   destinatario en el disco del nodo; se retiran dos etiquetas por contacto (semana actual y
+   anterior). Con los demás, v1 (`to` = PeerID). Diseño en
+   [krypta/DISENO-buzon-ciego.md](krypta/DISENO-buzon-ciego.md).
+3. **Wake**: el nodo avisa por `/nyx/wake/2.0.0` al instante del depósito y el teléfono retira.
+   El registro v2 incluye etiquetas **y el PeerID**: sin lo segundo, un like (que va por PeerID)
+   no despertaría al móvil.
+4. Si directo y buzón fallan, el mensaje queda `FAILED` y se puede reintentar (mismo id).
 
-  **Llamada entrante**: `Notification.CallStyle` (API 31+; en API 30, acciones sueltas) con
-  **`setFullScreenIntent`** —sin él una llamada con la pantalla apagada solo dejaba un aviso
-  discreto en la bandeja— y acciones **contestar/rechazar** que van a `CallActionReceiver` sin
-  pasar por desbloquear la app. El timbre usa `AudioAttributes` de
-  `USAGE_NOTIFICATION_RINGTONE` explícitos (si no puede salir por el stream de música) y va
-  acompañado de **vibración en bucle**, para que en silencio también avise. Cubierto por
-  `KryptaNotificationsTest` (instrumentado: `CallStyle` la rechaza el **sistema** en caliente
-  si le falta el full-screen intent, cosa que ningún build detectaría).
-  Lo lanza `MainActivity` (`startForegroundService`), que también pide `POST_NOTIFICATIONS`
-  (Android 13+) y la **exención de batería** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, para
-  que Doze no congele el bucle con la pantalla apagada). Sobrevive al swipe de la app →
-  junto con el wake, los mensajes llegan (y notifican) **con la app cerrada**.
-  - **Tipo `specialUse`, no `dataSync`**: Android 15 corta los FGS `dataSync` a las 6 h
-    (fatal para una conexión de mensajería persistente) y `dataSync` no puede arrancarse
-    desde `BOOT_COMPLETED`. `specialUse` declara el subtipo en el manifest (property
-    `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`).
-  - **`BootReceiver`** (`BOOT_COMPLETED`) rearma el servicio tras reiniciar el móvil.
-  - **`registerDefaultNetworkCallback`** → `ChatService.kickWan()` al cambiar de red
-    (WiFi↔datos): reconecta DHT/relay/wake y retira el buzón **al instante** en vez de
-    esperar los 30 s. `kickWan` adelanta el ciclo por un `Channel` CONFLATED que interrumpe
-    la espera del `wanLoop` (`withTimeoutOrNull`).
-- Compose — **rediseño Material 3 (12 jul 2026)**. Identidad visual propia: paleta M3
-  completa **verde-teal** claro/oscuro en `ui/theme/Color.kt` (semilla `#006A60`; dynamic
-  color queda como opt-in en `KryptaTheme`), tipografía afinada (`Type.kt`), fondo de
-  ventana pre-Compose en `values{,-night}/themes.xml` (sin destello al arrancar), icono de
-  launcher propio (burbuja+candado sobre teal, adaptativo + monochrome) y back predictivo
-  (`enableOnBackInvokedCallback` + `BackHandler`). Tres pantallas, navegación por estado
-  en `KryptaApp` (`ui/ChatScreens.kt`):
-  - **Lista de conversaciones** (`ui/ConversationsScreen.kt`): avatar con inicial y color
-    estable por PeerID (+ punto "en línea"), **vista previa del último mensaje descifrado**
-    (`ChatService.notificationText`) con icono de estado (reloj/✓/✓✓, teal = leído),
-    hora relativa, **badge de no leídos**, insignia de verificado, FAB "Nuevo contacto",
-    subtítulo con el estado WAN y estado vacío con guía. Alimentada por
-    `ChatViewModel.conversations` (combina contactos + `observeLastMessages()` +
-    `observeUnreadCounts()`; los **entrantes** pasan a READ local al abrir el chat —
-    `markIncomingRead` — reutilizando el estado sin cambio de esquema). **Pulsación larga
-    sobre una conversación** (17 jul 2026) → diálogo de acciones **Vaciar chat / Eliminar
-    contacto**, cada una con confirmación destructiva (`ConfirmDeleteDialog`); las mismas
-    acciones viven en el menú **⋮** de la barra del chat (eliminar navega atrás). Todo es
-    **local** (sin cambio de protocolo): ver `ChatService.clearConversation`/`deleteContact`.
-  - **Ajustes** (`ui/SettingsScreen.kt`): tarjetas de identidad (**PeerID** con
-    Copiar/Compartir), **copia de seguridad** (exportar/importar la identidad + contactos a
-    un archivo `.krbk` cifrado con frase-clave, vía SAF; al importar, un diálogo muestra el
-    PeerID restaurado y cierra Krypta — la identidad nueva rige al reiniciar el proceso),
-    **bloqueo de la app** (ver abajo), red (campo **"Nodo WAN (bootstrap)"** pre-relleno con
-    `Libp2pNode.DEFAULT_BOOTSTRAP`, error inline si el multiaddr es inválido; estado WAN),
-    recepción en 2.º plano (🔔 probar aviso / ⚙ ajustes del sistema) y **Diagnóstico**
-    (sonda de latencia + registro en vivo).
-  - **Bloqueo de acceso** (16 jul 2026, `AppLock` + `ui/LockScreen.kt`): opcional, con el
-    **`BiometricPrompt` del framework** (API 30+, sin dependencias nuevas; permiso normal
-    `USE_BIOMETRIC`) y autenticadores `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` — huella, cara o
-    el PIN/patrón del móvil; **Krypta no guarda ningún secreto de desbloqueo**. `AppLock`
-    (singleton, pref en `krypta_settings`) expone `enabled`/`graceMs`/`locked` como
-    StateFlows; el re-bloqueo se decide sobre **`ProcessLifecycleOwner`** (una rotación no
-    es "salir de la app") con gracia configurable (al instante / 1 min / 5 min) y el
-    arranque en frío nace bloqueado. La puerta está en `KryptaApp` **después** de la rama
-    de `CallScreen`: una llamada entrante se atiende sin desbloquear (como el teléfono).
-    Cambiar el ajuste exige autenticarse en ambos sentidos, y los fallos del prompt/manager
-    van por `runCatching` (nunca crash). Política pura `shouldRelock` testeada en JVM
-    (`AppLockTest`).
-  - **Bloqueo de captura y grabación de pantalla, solo en el chat** (13 ago 2026, acotado a
-    la pantalla de chat el 21 ago 2026,
-    [ScreenSecurity.kt](../app/src/main/java/chat/neto/krypta/ScreenSecurity.kt)):
-    `FLAG_SECURE` se pone y se quita **por pantalla** — `SecureScreenEffect` (en
-    [ChatScreens.kt](../app/src/main/java/chat/neto/krypta/ui/ChatScreens.kt)) llama a
-    `ScreenSecurity.setSecure(activity, true)` en un `DisposableEffect` al entrar en el chat y
-    a `false` al salir. Antes iba en `MainActivity.onCreate` y, con una sola Activity, cubría
-    la app entera: eso estorbaba (no se podía capturar ni la lista, ni ajustes, ni la ayuda —
-    ni para soporte ni para la ficha de Play) sin proteger nada más, porque el contenido
-    sensible está en la conversación. Los diálogos y `ModalBottomSheet` viven en ventanas
-    propias pero **heredan** el flag de la padre al abrirse (`SecureFlagPolicy.Inherit` es el
-    valor por defecto de `DialogProperties`, y ModalBottomSheet copia el de la ventana padre),
-    así que los del chat quedan cubiertos sin marcarlos uno a uno. Mientras el flag está
-    puesto el sistema rechaza la captura, el grabador graba negro, la miniatura de "recientes"
-    sale vacía y la ventana no se vuelca a una pantalla no segura. `FLAG_SECURE` solo afecta a
-    esta ventana: nunca ha impedido capturar en otras apps.
-    **La propia Krypta sí puede capturar** (`captureToGallery`): pinta la jerarquía de vistas
-    sobre un `Canvas` **por software** y guarda un PNG en `Pictures/Krypta` vía `MediaStore`
-    (con `RELATIVE_PATH` + `IS_PENDING`; sin permiso de almacenamiento en minSdk 30). Tiene que
-    ser `view.draw(Canvas)` y **no `PixelCopy`**: PixelCopy lee la superficie a través del
-    compositor y con `FLAG_SECURE` devolvería negro, mientras que una app dibujando sus propias
-    vistas nunca pasa por ahí. Se ofrece en **⋮ → "Capturar pantalla"** del chat, esperando
-    **dos `withFrameNanos`** tras cerrar el menú (si no, el propio desplegable sale en la
-    imagen). Nota para depurar: `adb shell screencap` sirve en todas las pantallas **menos el
-    chat**; ahí sale negro — usa `uiautomator dump` (lee el árbol de accesibilidad, no se ve
-    afectado) o la captura propia.
-  - **Chat** (UI-3): barra con avatar + "en línea"; burbujas con esquina-cola asimétrica
-    (propias `primaryContainer`, ajenas `surfaceContainerHigh`), **agrupadas** por lado y
-    ventana de 3 min (solo la primera del grupo abre esquina) y con **hora + checks de
-    estado** dentro; **separadores por día** ("Hoy"/"Ayer"/fecha); **hoja inferior de
-    adjuntos** (clip → Foto/Archivo); **nota de voz mantener-y-soltar** (mantener graba y
-    soltar envía, <1 s descarta; toque corto = grabación fijada con Cancelar/Enviar — y el
-    Box del micro permanece en composición durante la grabación, o su `pointerInput` se
-    cancelaría y la soltada nunca llegaría). Alta de contacto (solo **nombre + PeerID**).
-    Los iconos siguen locales en `ui/KryptaIcons.kt` (`ImageVector`, ahora también vía
-    `addPathNodes`) para no depender de `material-icons-*`.
-    **Lo que dibuja la silueta escala con ella** (6 sep 2026, portado de Krypta `936e9ae`):
-    `BubbleShape` (un `Shape` propio) + `bubbleBorderPx`/`bubbleShadowPx` interpolan esquina
-    **18→28 dp**, borde **1→1,75 dp** y sombra **1,5→3 dp** desde la altura de una burbuja de
-    una línea (`BUBBLE_SHORT_HEIGHT`, 48 dp; por debajo **nada cambia**) hasta un tope. Escala
-    con la **altura** —un mensaje largo de una sola línea sigue siendo bajo y sus 18 dp se leen
-    bien— y se calcula **al dibujar, desde el tamaño ya medido**: por eso es un `Shape`
-    (`createOutline` recibe el `size`, así que el radio correcto sale en el **primer**
-    fotograma), la sombra pasó de `Modifier.shadow` a `graphicsLayer { shadowElevation = … }` y
-    el borde de `Modifier.border` a un `drawWithCache`. Con `onSizeChanged` haría falta
-    recomponer y cada burbuja se pintaría un fotograma con los valores de burbuja corta: un
-    salto de esquina visible al desplazar la lista. El trazo del borde va al **doble** de
-    grosor porque está centrado en el contorno y el `clip(shape)` se come la mitad de fuera.
-    La esquina-cola sigue fija en 4 dp: es la identidad de quién escribe, no algo que escalar.
-    Motivo: con un mensaje largo la burbuja **perdía el contorno**.
-  El `ChatViewModel` arranca el nodo (`ChatService.start()`) al iniciarse.
-- El texto plano solo existe en memoria al pintar (`ChatService.decrypt`); en disco y en
-  tránsito todo es ciphertext.
+**Recepción**: todo entra por `ChatService.onReceived`. El buzón es **ack-tras-persistir**
+(síncrono desde el hilo Go; solo se borra en el nodo lo que se guardó), y un sobre
+**definitivamente** descartado (bloqueado, etiqueta rota, limitado) también se ack'ea para no
+crear un bucle de reentrega. Un remitente que no es contacto se descarta, salvo un `L`, que va
+a `LikeService`.
 
-### `:p2p-signaling`
-- `RendezvousService` — **implementación real** de `HKDF-SHA256` (RFC 5869):
-  `rendezvous = HKDF(shared_secret, info="krypta-rdv:"+fecha)` → 32 bytes. Rotativo por
-  día y no enumerable sin el secreto. Cubierto por `RendezvousServiceTest`.
-- `Libp2pKeyExchange` — implementa `KeyExchange` delegando en `Libp2pNode` (identidad + ECDH).
-- `AesGcmMessageCipher` — **E2EE real**: AES-256-GCM con clave de sesión
-  `HKDF(sharedSecret, "krypta-msg-key-v1")`; nonce aleatorio de 12 B antepuesto
-  (`nonce || ct+tag`). v1 sin forward-secrecy (sin ratchet) — trabajo futuro.
-- `SafetyNumber` — **número de seguridad anti-MITM** (estilo Signal): 60 dígitos decimales
-  de `SHA-256(dominio ‖ peerId_menor ‖ peerId_mayor)`, **simétrico** (ambos ven el mismo) y
-  determinista. Como el PeerID *es* la clave pública, el intercambio no tiene MITM en la
-  matemática; este número sirve para cotejar fuera de banda que nadie **sustituyó el PeerID**
-  en el canal por el que se compartió. `ChatService.safetyNumber(contact)` +
-  `setVerified(contact, bool)` → `Contact.verified` (Room). Cubierto por `SafetyNumberTest`.
-- `Hkdf` — util HKDF-SHA256 (RFC 5869) compartido por rendezvous y cifrado.
-- `IdentityBackup` + `BackupManager` — **respaldo de identidad** (archivo `.krbk`):
-  `"KRBK1" ‖ salt(16) ‖ nonce(12) ‖ AES-256-GCM(payload)` con el magic como AAD; clave por
-  PBKDF2-HMAC-SHA256 (310k iteraciones) de la frase-clave del usuario. El payload lleva la
-  identidad Ed25519 en base64 y una línea por contacto (nombre b64 | PeerID | verificado);
-  los **secretos compartidos no viajan** — `BackupManager.import` los re-deriva por ECDH de
-  la identidad importada (`Libp2pNode.sharedSecretFor(identityBytes, peerId)`) y upserta
-  los contactos. `Libp2pNode.importIdentityBytes` valida con `Bridge.peerIDForIdentity` y
-  persiste en las prefs `krypta_identity`; como la identidad en uso es `lazy` y el host ya
-  corre, **rige al reiniciar el proceso** (la UI cierra Krypta; el FGS sticky lo revive).
-  Cubierto por `IdentityBackupTest` (round-trip, passphrase errónea, manipulación, archivo
-  ajeno, nada en claro) y verificado en vivo (export → import → reinicio → mismo PeerID).
-- `MessageEnvelope` — sobre de aplicación **dentro** del cifrado E2EE. Tipos: `T` texto,
-  `R` acuse de lectura, `I` imagen JPEG en línea, `F` meta de archivo, `K` trozo de archivo,
-  `D` descriptor local de archivo (no viaja). `decode` tolera bytes sin sobre (mensajes legado)
-  devolviendo null. Cubierto por `MessageEnvelopeTest`.
-- `MessageContent` (en `:core`) — contenido descifrado listo para pintar: `Text`, `Image`
-  (JPEG) o `File` (nombre/mime/tamaño/ruta local). `ChatService.content(contact, message)` lo
-  produce; el ViewModel decide la burbuja.
-- `FileStore` (interfaz en `:core`, impl `DiskFileStore` en `:app`) — **reensambla archivos
-  troceados**: junta la meta + los trozos (en cualquier orden) y, al completarse, escribe el
-  archivo en el almacenamiento interno (`filesDir/krypta_files/<fileId>/<name>`) devolviendo su
-  descriptor. **v2 (5 jul): staging en disco** — cada trozo/meta se escribe al llegar en
-  `krypta_files/staging/<fileId>/` (tmp+rename atómico), así que una transferencia a medias
-  **sobrevive a la muerte del proceso** y las reentregas son idempotentes; al completar se
-  concatena desde disco y se borra el staging (`DiskFileStoreTest`).
-- `ChatService` — **orquestador de dominio** (cierra el lazo): `send(contact, plaintext)`
-  cifra un **sobre** (`MessageEnvelope`, que lleva el id del mensaje) → persiste `Message`
-  (PENDING→SENT) → `signaling.send`; si el envío directo falla (peer offline / NAT sin ruta),
-  **cae al buzón** (`signaling.sendOffline` → `SENT`, log "→ buzón"); solo si el buzón también
-  falla queda `FAILED` (nunca crashea). `retry(contact, msgId)` reintenta un FALLIDO reusando
-  su ciphertext (mismo id, sin duplicar). **Borrado local (17 jul 2026)**:
-  `clearConversation(contact)` vacía el chat **solo en este dispositivo** — borra los
-  mensajes de Room y, para cada burbuja de archivo, pide `FileStore.deleteLocal(fileId,
-  localPath)` (staging pendiente + ensamblado + copia propia, p. ej. la nota de voz en
-  `sent/`; `DiskFileStore` **se niega a borrar fuera de `krypta_files/`** porque el path
-  sale de un descriptor persistido); `deleteContact(contact)` además elimina el contacto —
-  el bucle WAN relee los contactos de Room en cada ciclo (`announceAndFind`), así que su
-  rendezvous cesa solo, sin reiniciar el host (re-añadirlo por PeerID re-deriva el mismo
-  secreto; la verificación se repite). Colecta `signaling.events` y en `MessageReceived`
-  descifra el sobre: un **texto** o **imagen** se persiste DELIVERED con el id del emisor; un
-  **acuse de lectura** (`markConversationRead` lo envía al abrir el chat) marca los mensajes
-  salientes citados como **READ**. `content()` clasifica en texto/imagen; `notificationText`
-  da "📷 Foto" para imágenes. **Imágenes (v1, en línea)**: `sendImage(contact, jpeg)` — el
-  cliente comprime la foto (`ImageCodec`: reduce a ≤1280 px y baja calidad hasta ≤58 KiB para
-  caber en el buzón) y la envía como sobre imagen por el mismo camino (directo → buzón → wake →
-  notificación). El **formato depende de la transparencia**: JPEG para fotos, **WEBP_LOSSY si
-  el bitmap tiene alfa** — los stickers y emoji grandes del teclado son PNG/WebP con fondo
-  transparente y el JPEG, sin canal alfa, los entregaba con el fondo en **negro**. El receptor
-  usa el mismo `BitmapFactory`, así que no hay cambio de protocolo.
-  **Contenido enriquecido del teclado (13 ago 2026)**: la caja de mensaje lleva
-  `Modifier.contentReceiver`, que hace que el campo anuncie `*/*` en su `EditorInfo` en vez de
-  solo `text/*` — sin él, las pestañas de GIF y stickers del teclado respondían "esta app no
-  admite insertar aquí". Lo recibido se `consume` si su mime es `image/*` y va por `sendImage`;
-  el resto (texto plano) se devuelve al campo. Compose ya pide el permiso de lectura de la URI
-  (`InputContentInfoCompat.requestPermission`). Esto obliga a usar el `TextField` **basado en
-  `TextFieldState`**: solo la pila nueva de `BasicTextField`
-  (`foundation.text.input.internal`) enchufa `commitContent`; la heredada (`value`/
-  `onValueChange`) nunca lo ve.
-  **GIF animado**: `sendImage` bifurca por mime — `image/gif` e `image/webp` van **tal cual por
-  el camino de archivos troceados** (48 KiB por trozo, staging en disco, reentrega del buzón),
-  el único que pasa de los ~58 KiB del sobre en línea; recodificarlos con `ImageCodec` es justo
-  lo que los dejaba en su primer fotograma. Tope de 4 MB (por debajo del cupo de 5 MiB del
-  buzón, para que un GIF llegue también con el contacto desconectado) y **copia local** en
-  `krypta_files/sent/` pasada como `localPath`, para que la burbuja del emisor se anime igual
-  que la del receptor. Se pinta con [ui/AnimatedImage.kt](../app/src/main/java/chat/neto/krypta/ui/AnimatedImage.kt):
-  `ImageDecoder` + `AnimatedImageDrawable` del propio framework (sin dependencias nuevas),
-  dibujado sobre el canvas nativo y repintado con un bucle `withFrameNanos` — `draw()` avanza el
-  fotograma según el tiempo, así que basta con redibujar. El `tick` se lee **dentro** del bloque
-  de dibujo (invalida el dibujo, no la composición) y el bucle muere con la composición, así que
-  un GIF fuera de pantalla deja de animarse. Si el archivo falta o no decodifica, cae a la
-  burbuja de archivo. `notificationText` lo rotula **"🎞 GIF"**, no "📎 archivo.gif". **Archivos (v1, troceados)**: `sendFile(contact, name, mime, bytes)` parte el
-  archivo en trozos de 48 KiB (`CHUNK_SIZE`, bajo el límite del buzón), envía una **meta** (`F`)
-  + cada **trozo** (`K`) con `sendRaw` (cifrado, directo → buzón, sin crear Message), y crea UNA
-  burbuja (descriptor). El receptor los pasa a `FileStore`, que al completar escribe el archivo
-  y se persiste como Message DELIVERED (abrible con FileProvider). Límite v1: 8 MB (la cuota del
-  buzón acota la entrega offline a ~5 MB); resolución/archivos grandes con staging = v2.
-  **La fragilidad v1 quedó arreglada el 5 jul** (antes: trozos en memoria + buzón que borra lo
-  ack'd → un trozo perdido dejaba el archivo irrecuperable; se perdió un .bin el 4 jul y 1 de 3
-  notas de voz el 5 jul): ahora el buzón es **ack-tras-persistir** — el sobre se entrega
-  síncrono (`ISignalingService.setMailboxProcessor` → `ChatService.onReceived`, `runBlocking`
-  en el hilo del fetch de Go) y solo se ack'ea (borra en el nodo) si persistió sin error; lo
-  demás se reentrega en el próximo fetch (dedup por id de sobre). En Go,
-  `MailboxHandler.OnMailboxMessage` devuelve `bool` (`TestMailboxRedeliverUnacked`). Además el
-  buzón ya no pasa por el SharedFlow de eventos, cuyo `tryEmit` con buffer 64 **descartaba
-  sobres en ráfagas de trozos**; el resto de eventos del nodo va ahora por un Channel sin
-  límite (`Libp2pNode`). **Notas de voz (v1)**: mismo camino troceado sin
-  cambio de protocolo — `AudioRecorder` (`:app`, MediaRecorder AAC mono 48 kbps en MP4) graba en
-  `filesDir/krypta_files/sent/`; `sendVoiceNote` llama a `sendFile(..., localPath=…)` (param
-  nuevo: el emisor conserva su copia y su burbuja también reproduce); un `File` con mime
-  `audio/*` y copia local se pinta como burbuja con play/pausa+progreso (`AudioNote`,
-  MediaPlayer por burbuja); el micro sustituye a "Enviar" con el borrador vacío (permiso
-  RECORD_AUDIO en el primer uso) y `notificationText` da "🎤 Nota de voz".
-  `decrypt()` sigue para texto (fallback a legado sin sobre).
-  Usa `MessageCipher` + `MessageRepository` + `ContactRepository` + un `CoroutineScope` de app.
-- `CallService` (`:p2p-signaling`) — **llamadas de voz (Fase 7b, Opción A)**. Señalización
-  por sobres `C` (invite/accept/reject/hangup/busy, con ts para descartar invites rancios →
-  "📞 Llamada perdida") por el camino de mensajes; medios por un stream libp2p
-  `/krypta/call/1.0.0` (Go `CallStream`, framing uint16, admite conexiones relayed). Máquina
-  de estados IDLE→CALLING/RINGING→CONNECTING→ACTIVE→ENDED con timeouts; **clave por llamada**
-  `HKDF(sharedSecret, callId)` y cada frame cifrado con `MessageCipher`; el que llama abre el
-  stream tras el accept y manda un hello cifrado que el receptor valida. Interfaces en
-  `:core`: `CallStream` y `AudioEngine`. Cubierto por `CallServiceTest` (dos extremos en
-  memoria, audio E2EE bidireccional) y `TestCallStreamEcho` (Go). **Vídeo (7c)**: toggle 🎥
-  dentro de la llamada ACTIVE — `startVideo()` abre un stream aparte `/krypta/video/1.0.0`
-  (Go `VideoStream`, framing **uint32**, tope 1 MiB: un keyframe H.264 no cabe en uint16)
-  con hello propio `VHELLO:<callId>` (misma clave de llamada); canales independientes por
-  sentido (si el vídeo cae, la voz sigue); TX con DROP_OLDEST (la pérdida se recompone en el
-  siguiente keyframe); `CallState.videoSending/videoReceiving` + `remoteVideoFrames` hacia
-  la app. Cubierto por el caso de vídeo de `CallServiceTest` y `TestVideoStreamEcho` (Go).
-- `MediaCodecAudioEngine` (`:app`) — implementa `AudioEngine`: AudioRecord
-  VOICE_COMMUNICATION (AEC/NS del chip) → MediaCodec **Opus 48 kHz/24 kbps** (o **AMR-WB
-  16 kHz** si el dispositivo no codifica Opus; el primer frame `H` de cada sentido anuncia el
-  códec — sin negociación, los DEcodificadores son obligatorios en Android) → paquetes de
-  20 ms → AudioTrack de voz con ~120 ms de colchón anti-jitter. Mute = enviar silencio;
-  altavoz vía AudioManager. La UI es `CallScreen` (pantalla completa mientras hay llamada);
-  el timbre + notificación de entrante los pone el FGS (canal `krypta_calls_v1` sin sonido
-  propio; el bucle de timbre es `RingtoneManager`).
-- `MediaCodecVideoEngine` (`:app`, Fase 7c) — cámara (Camera2, frontal por defecto) →
-  MediaCodec **H.264 320×240 ~250 kbps / 12 fps / keyframe cada 1 s** (afinado el 6 jul: a
-  640×480/500kbps el túnel wss relayed se saturaba y congelaba también la voz) → frames
-  tipados (`R` rotación del sensor, `C` SPS/PPS, `K`/`F` keyframe/delta) que `CallService`
-  cifra y envía; a la inversa, decoder H.264 → `Surface` del UI (frames pre-config
-  retenidos; el decoder se re-crea tras un fallo **o al llegar un SPS/PPS distinto** — señal
-  de que el emisor reinició su encoder). **7d — `switchCamera()`**: alterna frontal/trasera
-  reiniciando cámara+encoder (botón **🔄 Cámara** en `CallScreen` mientras envías vídeo);
-  la nueva rotación y config viajan en banda. En `CallScreen`: remoto a pantalla completa
-  (TextureView girada según la rotación anunciada) + PiP propio; el permiso CAMERA se pide
-  con el botón de vídeo. **UI-4**: la pantalla de llamada usa **botones redondos con
-  etiqueta** (silenciar/altavoz/vídeo/cambiar cámara + colgar rojo, aceptar/rechazar en
-  RINGING), layout de voz con avatar grande + cronómetro, y en vídeo **un toque
-  muestra/oculta los controles** (auto-ocultos a los 4 s) con **PiP arrastrable** acotado a
-  la pantalla. **7d — proximidad**: en llamada de voz (sin altavoz ni vídeo) se adquiere
-  `PROXIMITY_SCREEN_OFF_WAKE_LOCK` (release con `WAIT_FOR_NO_PROXIMITY`), conviviendo con
-  el `keepScreenOn` de la llamada; y el **FGS pasa a `specialUse|microphone`** mientras la
-  llamada está CONNECTING/ACTIVE (`updateForegroundType`) para que el micro sobreviva a la
-  pantalla apagada. Sin adaptación de bitrate ni pulido de orientación/espejo ni Telecom
-  (`phoneCall` real) — resto de 7d.
-- `SignalingService` — implementa `ISignalingService`; orquesta `Libp2pNode` y
-  `RendezvousService`. `start()` arranca host + mDNS (LAN, pruebas); el arranque de mDNS es
-  **best-effort** (`runCatching`): si falla —p. ej. en datos móviles sin interfaz multicast— no
-  tumba el host ni el bucle WAN, que es el camino principal. `announce()` delega en
-  `advertise()`; los entrantes (`StreamData`) → `MessageReceived` y las conexiones
-  (`Connected`) → `PeerFound`. `send()` entrega al `contact.peerId`. Payload siempre cifrado.
-- `ChatService` (añadido): `start()` arranca host + mDNS y, como el **bootstrap** trae un
-  default (`Libp2pNode.DEFAULT_BOOTSTRAP`), se une a la WAN sola en el primer arranque sin que el
-  usuario pegue nada (una pref guardada vacía = solo-LAN; solo la *ausencia* de pref cae al
-  default). Con bootstrap, lanza el **bucle WAN auto-reparable** (`wanLoop`, cada 30 s): (re)conecta a la DHT con
-  `connectDht` —idempotente en Go: crea la DHT una vez y solo re-conecta al bootstrap, sanando
-  la wss que Cloudflare recicla ~cada 10 min— y luego `advertise`/`findPeers` de
-  `HKDF(sharedSecret, día)` por contacto, y **retira el buzón** (`fetchMailbox`, log solo
-  al cambiar el resultado). El intervalo del bucle es **adaptativo** (batería): si el stream de
-  wake está abierto (`signaling.wakeConnected()` → Go `WakeOnline()`), los mensajes llegan
-  empujados al instante y el ciclo se espacia a **3 min** (`WAKE_IDLE_MS`); si no (LAN-only o
-  wake caído), se mantiene ágil a **30 s** (`REDISCOVER_MS`, por debajo del corte de Cloudflare
-  ~100 s) para sondear el buzón y redescubrir. `kickWan()` adelanta el ciclo en cualquier caso.
-  Al activar la WAN también se suscribe al **wake** del nodo
-  (`startWake`); cada `WakeReceived` dispara una retirada inmediata del buzón (la entrega
-  pasa de "hasta 30 s" a segundos), y desactivar la WAN corta la suscripción (`stopWake`).
-  Expone `incoming` (Flow de contacto+mensaje ya persistido) para las notificaciones del
-  Foreground Service. `setBootstrap(addr): BootstrapResult` valida y
-  decide: **vacío** → `CLEARED` (persiste `""` y `stopWan()`, deteniendo el bucle en vivo →
-  DISABLED); **inválido** → `INVALID` (ni persiste ni arranca, feedback inmediato en la UI);
-  **válido** → `OK` (persiste y (re)arranca; el `wanLoop` recoge los nodos nuevos en su
-  próximo ciclo). **Multi-nodo (12 jul 2026)**: el bootstrap es una **lista** (multiaddrs,
-  uno por línea; `normalizeBootstrapList` valida cada línea, todo-o-nada). Semántica de
-  failover en el bridge Go: la DHT conecta a **todos**, `ReserveRelay` reserva en **todos**
-  (hay una addr `/p2p-circuit` anunciada por relay), el depósito de buzón va al **primero
-  que acepte**, la retirada drena **todos** los alcanzables (así convergen los depósitos
-  aunque emisor y receptor vean nodos distintos) y el wake mantiene **un stream por nodo**
-  (`WakeOnline` = alguno vivo). Go `TestMailboxMultiNode`. Con un solo nodo el
-  comportamiento es idéntico al previo. **`StartDHT` también es de éxito parcial (fix
-  17 jul 2026)**: antes devolvía error si fallaba **cualquier** bootstrap de la lista, y
-  un solo nodo caído ponía la app en "sin conexión" con la mensajería funcionando por el
-  otro (visto en vivo: krypta2 en dial backoff → estado ERROR, pero el buzón retiraba por
-  el nodo del Mac). Ahora ≥1 bootstrap conectado = éxito; error solo si fallan todos
-  (`TestStartDHTPartialBootstrapFailure`).
-  Diagnóstico: `onlinePeers`, `wanStatus` (`DISABLED/CONNECTING/CONNECTED/ERROR`) y `log`
-  (StateFlow de líneas recientes).
-- `SignalingModule` — `@Binds ISignalingService → SignalingService`.
+**En reposo**: la base es SQLCipher, con la frase envuelta por el Keystore (`nyx_db` prefs;
+abrir siempre con `SqlCipher.openHelperFactory`). `messages.payload` guarda el sobre en claro
+**dentro** de la base cifrada, porque con ratchet la clave de cada mensaje ya no existe tras
+usarla. Los adjuntos van cifrados en disco (`FileVault`); `DiskFileStore` reensambla trozos
+con staging atómico en disco y nunca borra fuera de su directorio.
 
-### `:native-bridge` (host libp2p funcional — spike)
-- **AAR de go-libp2p** vía gomobile en `native-bridge/libs/krypta-p2p.aar` (~75 MB, 4 ABIs).
-  Código Go en `native-bridge/libp2p/` (`bridge.go`, `go.mod`); se regenera con
-  `native-bridge/libp2p/build-aar.sh`. API: `Bridge.{ping,sum,version,newNode,
-  newNodeWithIdentity,generateIdentity,peerIDForIdentity,sharedSecretFor}` y
-  `Node.{peerID,listenAddrs,startDHT,advertise,findPeers,sendMessage,setMessageHandler,close}`.
-- **Identidad persistente / acuerdo de claves**: `generateIdentity()` (Ed25519) se persiste
-  en `SharedPreferences` (`Libp2pNode`), dando un PeerID estable. `sharedSecretFor(identity,
-  peerID)` calcula el secreto por **ECDH X25519** (convierte la Ed25519 propia a X25519 y usa
-  la pública embebida en el PeerID del contacto) — base del alta solo-con-PeerID.
-- `Libp2pNode` — clase `@Singleton` inyectable (con `@ApplicationContext`). `start()` crea un
-  host go-libp2p (identidad persistente, TCP + QUIC) vía `newNodeWithIdentity`; `localPeerId()`
-  y `sharedSecretWith(peerId)` exponen identidad/ECDH. `startMdns()` activa descubrimiento
-  **mDNS en LAN (solo pruebas)** con auto-conexión + `MulticastLock`; las conexiones se
-  notifican por `PeerHandler`→`NodeEvent.Connected`. **DHT/rendezvous (WAN, camino real)**:
-  `startDht()` inicializa Kademlia y conecta a bootstrap; `advertise(rdv)` y `findPeers(rdv)`
-  publican y descubren bajo la clave de rendezvous (los bytes HKDF se pasan hex-encoded a Go).
-  **Mensajería**: `sendMessage(peerId, bytes)` abre un stream libp2p
-  (`/krypta/msg/1.0.0`, con `network.WithAllowLimitedConn` para poder abrirlo sobre conexiones
-  de relay, que son "limited") y entrega el blob; los mensajes entrantes llegan vía
-  `MessageHandler` y se reemiten como `NodeEvent.StreamData` en el `Flow` de eventos.
-  **La lectura del stream entrante está acotada** (6 sep 2026): `io.LimitReader(s,
-  maxIncomingMessage+1)` y corte por encima de **1 MiB**. Ese stream lo puede abrir cualquier
-  peer que sepa marcar al móvil —quién envía no se comprueba en Go, sino en Kotlin
-  (`ChatService.onReceived` resuelve el contacto y descarta al desconocido)—, así que el
-  `io.ReadAll` sin tope que había dejaba a un extraño reservar memoria sin fin en la app. El
-  `+1` distingue "justo en el tope" de "se pasó"; sin él un mensaje cortado subiría como si
-  estuviera entero. Es un tope de **seguridad**, no de producto: el buzón no admite blobs de
-  más de 64 KiB, un trozo de archivo son 48 KiB y una foto en línea ≤58 KiB. Mismo arreglo en
-  el handler del nodo ([infra/node/main.go](../infra/node/main.go)), que es público. Cubierto
-  por `TestIncomingMessageIsBounded` (las dos orillas del límite).
-  **Y las dos lecturas por líneas** (`MailboxFetch` y la sesión de wake) pasaron de
-  `bufio.ReadBytes('\n')` —que crece sin límite si el otro extremo nunca manda el salto— a
-  **buffer de tamaño fijo + `ReadSlice`**, que devuelve `bufio.ErrBufferFull` al llenarse:
-  `mbxMaxLine` 128 KiB (cabe el sobre más grande: blob de 64 KiB → ~87 KiB en base64 + JSON +
-  PeerID; es el mismo tope que usa el nodo al leer un depósito) y `wakeMaxLine` 4 KiB. Un
-  `io.LimitReader` no sirve aquí: acotaría el **total** del stream y una retirada legítima de
-  200 sobres son varios MB. La rebanada de `ReadSlice` solo vale hasta la siguiente lectura, y
-  se consume en el acto con `json.Unmarshal` (que copia las cadenas al struct). Al desbordar se
-  resetea el stream: lo no leído queda sin ack'ear y se reentrega, como en cualquier corte.
-  **Relay v2 + DCUtR (gate de NAT) — funcionando**: el host del móvil trae `EnableRelay` +
-  `EnableHolePunching`, anuncia su propia dirección `/p2p-circuit` (`AddrsFactory` con la addr del
-  nodo de infra) y hace `ReserveRelay` explícito cada 30 s. Así dos móviles tras NAT se envían
-  mensajes por el relay (verificado en vivo, `SENT`; y por el test `TestRelayMessagingLocal`).
-  El nodo de infra debe correr con `ForceReachabilityPublic()` o no ofrece el protocolo `hop`.
-  **Cliente de buzón (entrega offline)**: `MailboxPut(addrs, to, blob)` deposita ciphertext en
-  el nodo (`/krypta/mbx/put/1.0.0`) y `MailboxFetch(addrs)` retira el buzón propio
-  (`/krypta/mbx/get/1.0.0`), entregando cada sobre por `MailboxHandler` (id, from, ts, data) y
-  ack'eando para que el nodo borre — cubierto por `TestMailboxPutFetch` con un mini-servidor
-  en el test que habla el protocolo del nodo.
-- **Cliente de wake**: `StartWake(addrs, handler)` mantiene el stream `/krypta/wake/1.0.0`
-  al nodo con **reconexión automática en Go** (backoff 5 s; Cloudflare recicla la wss cada
-  ~10 min) y dispara `OnWake` en cada aviso **y en cada (re)conexión** — así un aviso
-  perdido durante la desconexión se cubre con la retirada de reconexión. `StopWake()` corta.
-  Test: `TestWakeSubscribe` (mini-servidor del protocolo en el test).
-- El Foreground Service vive en `:app` (`KryptaForegroundService`): necesita inyectar
-  `ChatService` (:p2p-signaling), que este módulo no ve por el grafo de dependencias.
+### Llamadas
+`CallService` (`:p2p-signaling`): señalización por sobres `C` por el camino de mensajes;
+medios por `/nyx/call/1.0.0` (audio, framing uint16) y `/nyx/video/1.0.0` (vídeo, uint32, tope
+1 MiB), cada uno con hello cifrado. Clave de llamada negociada en el `C` (cae a
+`HKDF(secreto, callId)` con clientes antiguos). Audio: `MediaCodecAudioEngine` (Opus 48 kHz o
+AMR-WB, códec anunciado en banda con `H` y **reanunciado cada ~2 s**). Vídeo: Camera2 → H.264
+320×240 / 12 fps / 250 kbps, descarte por GOP bajo congestión. Sin WebRTC ni TURN: el relay del
+nodo y DCUtR hacen la travesía de NAT.
 
-### `:data`
-- Room: `MessageEntity` + `ContactEntity` (BLOB para `ciphertext`/claves), `MessageDao` /
-  `ContactDao` (Flow + suspend), `KryptaDatabase` (**v4**, `exportSchema=true` →
-  `data/schemas/`), `Converters` (enum `MessageStatus` ↔ String).
-- **Migraciones reales** (`Migrations.kt`): preservan contactos + mensajes al subir de
-  versión (antes `fallbackToDestructiveMigration` los borraba). `MIGRATION_2_3` (columna
-  `verified`), `MIGRATION_3_4` (índice compuesto `messages(conversationId, timestamp)` que
-  cubre el WHERE+ORDER BY de `observeConversation`). `DatabaseModule` usa `addMigrations(...)`
-  + `fallbackToDestructiveMigrationFrom(1)` (red de seguridad solo para la v1 antigua). **A
-  partir de aquí: cada cambio de esquema = nueva `Migration` + subir la versión.** Verificado
-  en dispositivo: un contacto (con su flag `verified`) sobrevive al salto v3→v4.
-- `RoomMessageRepository` / `RoomContactRepository` implementan los repos del dominio.
-- `DataModule`: provee DB/DAOs y enlaza ambos repositorios.
+## Red
 
-## Toolchain y decisiones de build
+- **Bootstrap**: `Libp2pNode.DEFAULT_BOOTSTRAP` = dos líneas, **el orden es la política**:
+  `nyx.neto.chat` (Vultr São Paulo) y `nyx2.neto.chat` (InterServer Secaucus), ambas
+  `/dns4/…/tcp/4001/p2p/<PeerID>`. Van por nombre para poder mover una caja sin publicar otra
+  versión; la seguridad la da el `/p2p/<PeerID>`. Los registros DNS van en **nube gris**.
+- **Multi-nodo** (en el puente Go): la DHT conecta a todos y basta con uno; `ReserveRelay` en
+  todos; `MailboxPut`, `LikePut`, `PublishCard` y `SendReport` al **primero que acepte**;
+  `MailboxFetch` y `QueryBoard` **drenan todos** y fusionan; `DeleteCard` va a todos y **falla
+  si uno falla** (si no, la tarjeta seguiría pública en ese nodo); wake con un stream por nodo.
+- **Rendezvous** por contacto: `HKDF(secreto, "nyx-rdv:" + fecha)`, rota a diario y no es
+  enumerable sin el secreto. Lo recorre `ChatService.wanLoop`, auto-reparable, cada 30 s sin
+  wake y cada 3 min con wake.
+- **ConnectionGater** (`gater.go`): solo pueden abrirnos conexión **los contactos y los
+  nodos**. Con una tarjeta pública tu PeerID es público, y sin el gater cualquiera podía
+  sacarte la IP forzando hole punching. Las salidas no se filtran.
+- `dial_ranker.go` y `conn_prune.go` (heredados de Krypta) dan preferencia a la vía directa
+  frente a `wss` y cierran WebSockets redundantes; hoy el bootstrap de Nyx solo tiene TCP
+  directo, así que solo entran en juego si se añade una dirección `wss`.
+- **mDNS** es opt-in (Ajustes › Red local); el producto es WAN.
 
-- AGP 9.2.1 · Kotlin 2.2.10 · Gradle 9.4.1 · JDK 25 · Compose BOM 2026.02.01.
-- `compileSdk 36.1` · `minSdk 30` · `targetSdk 36`.
-- DI **Hilt 2.59.2** vía **KSP `2.2.10-2.0.2`** (debe coincidir con la versión de Kotlin).
-  Room 2.8.4 · coroutines 1.11.0 · WorkManager 2.11.2 · lifecycle 2.9.4.
-- **Gotcha KSP + Kotlin integrado de AGP 9:** `android.disallowKotlinSourceSets=false`
-  en `gradle.properties` (ver CLAUDE.md). Sin esto, KSP rompe el build.
+## Producto de citas
 
-## Infra Go (`infra/node`) — semilla de Fase 1
+### Tablón (`BoardService` + nodo `board.go`)
+- **Formato** `BoardCard` (`:core`): binario propio `P1`, no JSON (el avatar ≤58 KiB crecería
+  un 35 % en base64 y `org.json` es un stub en tests JVM). Campos: apodo, edad mín./máx.,
+  intereses, bio, `tipAddress` (sin UI todavía) y avatar. El PeerID **no** va dentro: lo fija
+  el nodo desde la identidad del stream, así que nadie publica en nombre de otro y `delete`
+  solo puede borrar la propia. El apodo se sanea al serializar y el lector recorta a los topes
+  (la tarjeta puede venir de un cliente que no es el nuestro).
+- **Nodo**: `/nyx/board/{publish,query,delete}/1.0.0`, `boarddir/<categoría>/<peerId>.json`,
+  **una tarjeta viva por autor y categoría** (republicar sobrescribe), tope 96 KiB, ≤5000 por
+  categoría, **TTL 48 h** comprobado también al leer. La categoría se valida con
+  `^[a-z0-9_-]{1,32}$` porque es un nombre de directorio. La app usa `citas`.
+- **Filtrado en el cliente**: tu propia tarjeta y las de bloqueados. El nodo no sabe quién
+  pregunta y no se le cuenta.
+- `DiscoveryTopic` (`HKDF("nyx-discover-v1", categoría)`, separado del espacio del rendezvous)
+  existe con tests pero **hoy no lo usa la producción**: el tablón consulta la categoría
+  directamente al nodo.
+- **UI**: `DiscoveryScreen`/`DiscoveryViewModel` (estados `Vacío` y `Error` separados: uno se
+  resuelve esperando, el otro reintentando); `ProfileEditorScreen` edita en local y publica una
+  **instantánea** con un botón aparte; la primera publicación exige `TermsScreen`.
 
-Binario Go independiente (módulo propio, **no** gomobile): **bootstrap + DHT server +
-Circuit Relay v2 + buzón store-and-forward + wake integrado** con identidad estable
-(`node.key`). No lee mensajes (E2EE): punto de encuentro + relé + buzón de blobs opacos.
+### Me interesa y match (`LikeService` + nodo `like.go`)
+- Envío: sobre `L` cifrado a la pareja (ECDH desde el PeerID: una etiqueta GCM válida ya prueba
+  quién lo cifró) → `/nyx/like/put/1.0.0`. **Almacén y cuota propios**, no los del buzón: si
+  compartieran cuota, un abusador llenaría tu buzón de likes y bloquearía tus mensajes reales.
+  Clave `<to>/<from>.json`, una viva por emisor; TTL 30 días; ≤500 pendientes.
+- Recepción: `LikeService` existe aparte de `ChatService` porque `onReceived` exige contacto y
+  un like viene por definición de un desconocido. **Rate limit 5/hora por emisor antes de
+  derivar el X25519** (lo caro), secretos en LRU, limitador con techo de claves.
+- **Estado**: `LikeState` (`:core`, puro) sobre la tabla `likes`. Cada dispositivo detecta el
+  match por su cuenta con los dos likes unidireccionales; `matchedAt` se fija una vez.
+- **Match**: lo observa `IncomingNotifier` (no un ViewModel: el like que cierra puede llegar
+  con la app muerta) y crea el contacto (`addContact` es idempotente; con un bloqueado falla:
+  el bloqueo gana al match). `BoardNames` guarda el apodo de la tarjeta **antes** de enviar el
+  like, porque el `L` no lleva nombre.
+- La tarjeta muestra cuatro estados distintos: "Me interesa", "Le has dicho que te interesa",
+  "Le interesas · corresponder" y "Match · abrir conversación".
 
-**Wake integrado** (`wake.go`; decisión del 2 jul 2026: **sin** servidor UnifiedPush
-separado — como el buzón vive aquí, el nodo ya sabe el instante del depósito): el móvil
-mantiene un stream `/krypta/wake/1.0.0` y el nodo le escribe `{"wake":true}` cuando le
-llega correo (`mailbox.notify`), más `{"ping":true}` cada 50 s como keepalive (el corte por
-idle de Cloudflare es ~100 s). El registro es el PeerID del stream (nadie se suscribe al
-wake de otro) y el aviso no lleva payload ni remitente. Test: `TestWakeOnDeposit`.
+### Bloquear y denunciar
+- **Bloqueo** (`blocked_peers`, local y silencioso): un único guard al principio de
+  `ChatService.onReceived` corta mensajes, archivos, acuses **y llamadas** (las señales de
+  llamada son sobres `C` del mismo embudo); con buzón ciego se comprueba contra el contacto
+  resuelto por etiqueta. `CallService.onInvite` repite el chequeo como defensa en profundidad.
+  `addContact` rechaza un PeerID bloqueado; `BoardService` oculta su tarjeta;
+  `ChatViewModel.blockContact` cuelga una llamada en curso. Se conserva contacto e historial,
+  porque la denuncia los necesita.
+- **Denuncia**: `ReportDraft` (`:core`) → `ReportService` → `SealReport`/`SendReport` (Go) →
+  `/nyx/report/1.0.0` → `nyx-report decrypt` en la máquina del operador. Sellada a la **clave
+  X25519 del operador** (pública compilada en el APK; privada en `~/keys/nyx-operator/`, nunca
+  en el VPS) con **clave efímera** del emisor. El nodo ve quién la entregó, y lo usa para
+  limitar. Tres reglas con test: **bloquear antes de enviar**, pase lo que pase; el fragmento
+  de conversación es **la única excepción al E2EE** (`includeExcerpt = false` por defecto,
+  solo texto); un fallo de entrega **devuelve el texto** para exportarlo en local.
+- **Expulsión**: `banned.txt` por caja, releído al cambiar su mtime, aplicado al publicar,
+  **al consultar** y en el barrido. Como el cliente pasa al siguiente nodo si uno rechaza,
+  `nyx-report ban` escribe en **todas** las cajas. No hay protocolo de administración: se opera
+  por SSH.
 
-**Buzón** (`mailbox.go`): protocolo JSON por líneas sobre streams libp2p —
-`/krypta/mbx/put/1.0.0` (depósito `{v,to,blob}` → `{ok}`/`{err}`) y `/krypta/mbx/get/1.0.0`
-(sobres `{id,from,ts,blob}` + `{done}`, el cliente responde `{ack:[ids]}` y solo eso se
-borra; sin ack → reentrega, dedup en cliente por `id`). La identidad del stream autentica:
-el GET solo entrega los sobres del PeerID remoto y el `from` lo fija el nodo (no
-suplantable). Archivos JSON en `-mailboxdir` (default `<dir del key>/mailbox`), blob ≤ 64
-KiB, ≤ 200 msgs / 5 MiB por destinatario, TTL 7 días (barrido horario). Tests:
-`mailbox_test.go` (in-process, v0.38).
+### Edad y términos
+`AgeGate` (pref en `nyx_settings`, decisiones puras en `AgeGateTest`): autodeclaración 18+
+como **primera rama del `when` de `NyxApp`**, por encima incluso de una llamada entrante y del
+bloqueo de la app; rechazar cierra la app. Los términos van con versión (`TERMS_VERSION`,
+comparación `>=`) y bloquean la **primera publicación**, no el primer arranque.
 
-**Pinneado a go-libp2p v0.38 + Go 1.22** (no v0.48 como el bridge) **a propósito**: v0.48
-exige Go ≥1.25, cuyos binarios piden macOS ≥11, pero el host de despliegue es una **Mac
-Catalina (10.15)**. v0.38 compila con Go 1.22 → binario `minos 10.13` que corre en Catalina
-e **interopera** con los móviles (v0.48), porque los protocolos libp2p son compatibles entre
-versiones. Binario en `infra/node/dist/krypta-node-catalina`; build (con `GOTOOLCHAIN=local`)
-y despliegue **sin Docker** (launchd + puertos / **Cloudflare Tunnel**) en
-[infra/node/README.md](../infra/node/README.md).
+### Avatar
+- **Motor**: texto → atributos → **dibujo vectorial por código**, sin modelo ni red (18–20 ms a
+  256 px en el TECNO). Geometría, paleta, atributos, parser, vocabulario y el filtro adulto
+  **RF-09** (`AvatarPrompt`) en `:core/avatar/`; solo `AvatarRenderer` en `:app`. Gemelo en
+  Python en `tools/avatar/`.
+- **`AvatarIdentity`**: avatar por defecto derivado **solo** del PeerID
+  (`SHA-256("nyx-avatar-v1" ‖ contador ‖ PeerID)`, vocabularios ponderados, reglas de contraste
+  pelo/piel). Reduce la superficie de RF-09 y no se puede falsificar escribiendo una
+  descripción. **No es verificación**: ~9 bits perceptibles a 40 dp y generar un PeerID
+  parecido cuesta menos de un segundo. Eso es trabajo del número de seguridad.
+- En el tablón **no hay fotos**: la imagen de la tarjeta siempre es un avatar dibujado,
+  comprimido con `ImageCodec.compress(Bitmap)`.
 
-**Transportes y exposición.** El nodo escucha TCP (4001) + QUIC + **WebSocket**
-(`/ip4/0.0.0.0/tcp/8081/ws`, flag `-wsport`). Como el host **no tiene IP pública** y se expone
-por **Cloudflare Tunnel** (que solo transporta HTTP/HTTPS/**WebSocket sobre 443**, ni TCP crudo
-ni UDP/QUIC), la vía WAN es **`wss`**: cloudflared mapea `krypta.neto.chat → http://localhost:8081`
-y el edge da el TLS. Los móviles marcan `/dns4/krypta.neto.chat/tcp/443/wss/p2p/<PeerID>` (su
-libp2p ya trae el transporte WebSocket; **no se recompila la app**). El Noise de libp2p va
-dentro del WebSocket → Cloudflare no lee (E2EE) ni suplanta.
+## Aplicación Android
 
-## Toolchain nativo (Go / gomobile) — Fase 0
+- **Servicio en primer plano** `NyxForegroundService` (`specialUse`, y `|microphone` durante
+  una llamada; `START_STICKY`): mantiene el nodo y el wake con la app cerrada. Lo apoyan
+  `BootReceiver`, `HeartbeatReceiver` (alarma `setAndAllowWhileIdle` ~2 min → `pollOnce`, la
+  red de seguridad cuando el OEM suspende la red con la pantalla apagada), un `WifiLock` y
+  `kickWan()` en cada cambio de red.
+- **Avisos**: los posee `IncomingNotifier`, enganchado desde `NyxApplication.onCreate` (existe en
+  **cualquier** arranque del proceso, también uno revivido solo por la alarma) mediante ganchos
+  directos de `ChatService`, no un `SharedFlow`. `NyxNotifications`: `MessagingStyle` por
+  contacto, `CallStyle` con `setFullScreenIntent` (único uso) para llamadas, canal de servicio
+  sin badge. Se calla solo la conversación que estás mirando.
+- **Navegación por estado** en `NyxApp` (`ui/ChatScreens.kt`), por orden de prioridad: puerta de
+  edad → llamada en curso → bloqueo de la app → chat abierto → Ayuda → perfil → tablón →
+  Bloqueados → Ajustes → lista de conversaciones. Ayuda y Bloqueados van antes que Ajustes
+  para que "atrás" vuelva a Ajustes cuando se abrieron desde allí.
+- **`FLAG_SECURE` solo en el chat** (`SecureScreenEffect`); la captura propia
+  (`ScreenSecurity.captureToGallery`) dibuja la vista sobre un `Canvas` por software, no con
+  `PixelCopy`, que saldría en negro.
+- **Bloqueo de la app** (`AppLock`, `BiometricPrompt` del framework, `BIOMETRIC_WEAK |
+  DEVICE_CREDENTIAL`): Nyx no guarda ningún secreto de desbloqueo.
+- **Tema**: paleta M3 índigo/ciruela/oro rosado generada con `tools/nyx-palette.py` (rotación de
+  tono en CIELAB LCh sobre la base de M3); claro/oscuro/sistema con `ThemePreference`.
 
-- **Go 1.26.4** (Homebrew) · **gomobile/gobind** (`~/go/bin`) · **NDK 26.1.10909125**.
-- Build del AAR: `native-bridge/libp2p/build-aar.sh` (envuelve `gomobile bind`).
-- **Gotcha obligatorio:** `-ldflags="-checklinkname=0"`. go-libp2p usa
-  `github.com/wlynxg/anet`, que hace `//go:linkname` contra `net.zoneCache`; Go ≥ 1.23 lo
-  bloquea y el enlazado falla ("invalid reference to net.zoneCache") sin esa flag.
-- **AAR ~65 MB** con `.so` por ABI (~34 MB c/u). **Release endurecido (12 jul 2026)**:
-  `assembleRelease` corre **R8** (`optimization { enable = true }` +
-  `android.r8.gradual.support=true` en gradle.properties + `app/proguard-rules.pro`, cuyas
-  reglas críticas preservan `go.**` y `chat.neto.krypta.bridge.**` — el puente gomobile los
-  resuelve por nombre vía JNI). Con `-PslimAbi` el APK release arm64 queda en **~44 MB**
-  (vs ~74 MB debug; el suelo es `libgojni.so`). Firmado con la clave debug para smoke-tests
-  (publicar exigirá keystore propio); verificado en dispositivo: nodo, WAN, descifrado y
-  envío funcionan minificados. **Decisión abierta:** si versionar el `.aar` en git (repo
-  pesado pero build sin Go) o ignorarlo y exigir `build-aar.sh` (repo ligero, requiere
-  Go+NDK).
+## Datos (`:data`)
 
-## Verificación realizada
+`NyxDatabase` **v9**, `exportSchema` → `data/src/androidTest/assets/`. Tablas: `contacts`,
+`messages`, `likes`, `blocked_peers`, `ratchet_sessions`, `ratchet_seen`.
 
-- `:app:assembleDebug` y `assembleDebug` (todos los módulos) ✅
-- `:p2p-signaling:testDebugUnitTest` (4 tests de rendezvous) ✅
-- `:app:connectedDebugAndroidTest` en TECNO KM5s (Android 15) ✅:
-  - pipeline JNI: `ping`/`version`/`sum` cruzan la frontera gomobile→Kotlin ✅
-  - **`libp2pHost_startsAndExposesPeerId`**: un host go-libp2p real arranca en el
-    dispositivo, genera identidad Ed25519, abre TCP+QUIC y devuelve PeerID + multiaddrs ✅
-- **Descubrimiento por rendezvous (DHT):**
-  - `go test` en `native-bridge/libp2p` (`TestRendezvousDiscovery`): 2 nodos en proceso,
-    A anuncia y B lo descubre por DHT en ~1s ✅ (prueba determinista del mecanismo)
-  - **en vivo, en dispositivo** (`KryptaDiscoveryDeviceTest`): el móvil bootstrapea a un
-    `infra/node` corriendo en el Mac (vía `adb reverse tcp:4101`), se anuncia bajo el
-    rendezvous y descubre al nodo por la DHT ✅
-- **Intercambio de mensaje por stream libp2p:**
-  - `go test` (`TestMessageExchange`): B descubre a A y le envía un mensaje que A recibe ✅
-  - **en vivo**: el móvil abre un stream al `infra/node` del Mac y le entrega un mensaje ✅
-- **Cifrado E2EE del payload:**
-  - `:p2p-signaling:testDebugUnitTest` (`AesGcmMessageCipherTest`): round-trip,
-    nonce único, secreto incorrecto y ciphertext manipulado fallan ✅
-  - **en vivo, en dispositivo**: el móvil cifra con AES-256-GCM y envía el **ciphertext**;
-    el `infra/node` registra solo bytes opacos (59 B) — el texto plano nunca aparece ✅
-- **Lazo de dominio (`ChatService`)** — `:p2p-signaling:testDebugUnitTest`
-  (`ChatServiceTest`, con fakes + cipher real): `send` cifra/persiste(SENT)/transmite
-  ciphertext; un entrante se resuelve por PeerID, se persiste DELIVERED y descifra; un
-  remitente desconocido se ignora ✅
-- **Borrado local (vaciar chat / eliminar contacto, 17 jul 2026)**: `ChatServiceTest`
-  (vaciar borra mensajes + pide borrar archivos y conserva el contacto; eliminar borra
-  también el contacto) y `DiskFileStoreTest` (`deleteLocal` borra ensamblado + staging +
-  copia propia, es idempotente y **nunca** toca rutas fuera de `krypta_files/`) ✅;
-  **en vivo** (TECNO, 17 jul): contacto desechable → long-press → vaciar → menú ⋮ →
-  eliminar → desaparece de la lista, contactos reales intactos ✅
-- **Buzón store-and-forward (entrega offline)**:
-  - `go test` en `infra/node` (`TestMailboxStoreAndForward`, `TestMailboxQuotaAndTTL`):
-    depósito/retirada autenticada por stream, ack→borrado, reentrega sin ack, `from` no
-    suplantable, cuotas y TTL ✅
-  - `go test` en `native-bridge/libp2p` (`TestMailboxPutFetch`): el cliente del bridge
-    contra un servidor del protocolo del nodo ✅
-  - `ChatServiceTest`: fallo directo → buzón → `SENT`; ambos fallan → `FAILED` (sin crash);
-    reentrega con el mismo id de sobre no duplica ✅
-  - **en vivo** (2 jul 2026): nodo redeployado en la Catalina; con el móvil B cerrado, A
-    envía → `SENT` (buzón) → al abrir B el mensaje llega y descifra ✅. Además
-    `TestMailboxFetchAgainstLiveNode` (sonda bajo demanda, `MBX_ADDR=…`) confirma desde
-    fuera que el nodo en producción atiende `/krypta/mbx/get/1.0.0` vía wss/Cloudflare ✅
-- **Wake + recepción con la app cerrada (Fase 5)**:
-  - `go test` nodo (`TestWakeOnDeposit`): un depósito despierta al suscrito y solo a él ✅
-  - `go test` bridge (`TestWakeSubscribe`): OnWake al (re)conectar y por aviso; StopWake ✅
-  - `ChatServiceTest`: `WakeReceived` → retirada inmediata; WAN on/off ↔ suscripción ✅
-  - en dispositivo: `KryptaForegroundService` corre como FG service (`isForeground=true`,
-    dataSync) con su notificación persistente ✅
-  - **en vivo (3 jul 2026)**: nodo redeployado; sonda desde el Mac (`TestWakeAgainstLiveNode`
-    y `TestMailboxPutAgainstLiveNode`, bajo demanda): un depósito para el móvil dispara la
-    retirada en **~3 s** (vs. 30 s del bucle) ✅; entre 2 móviles, con la app cerrada, el
-    receptor **notifica el mensaje en segundos** y el diagnóstico registra
-    `← mensaje … (buzón)` ✅. Nota: TECNO silencia el logcat de la app (limitador OEM) —
-    para verificar úsese el panel de Diagnóstico in-app, no logcat. Se observó throttling
-    del bucle con la UI recién cerrada (~min sin ciclos) → refuerza el pendiente de
-    exención de batería/OEM.
-- **Acuerdo de claves X25519** — `go test` (`TestSharedSecretSymmetry`): el secreto que A
-  deriva con B es igual al que B deriva con A, y un tercero obtiene otro distinto ✅
-- **UI de chat en dispositivo**: arranca, muestra **"Mi PeerID"** + campo **"Nodo WAN"**,
-  renderiza contactos y arranca host + mDNS (+ DHT si hay bootstrap) en background sin crash
-  (`am start -W` + captura) ✅
-- **Nodo Catalina**: `infra/node/dist/krypta-node-catalina` compilado con Go 1.22 (`minos
-  10.13`), arranca e imprime PeerID con **bootstrap + DHT + relay v2** ✅
-- **WAN end-to-end (1 dispositivo)**: pegando la multiaddr del nodo Catalina en "Nodo WAN"
-  (vía `adb reverse`), el móvil (v0.48) **se conecta a la DHT del nodo (v0.38)** — diagnóstico
-  muestra "WAN (DHT): conectado" + log de rendezvous. Prueba la interop v0.38↔v0.48 y el bucle
-  WAN auto-reparable ✅
-  - El nodo Catalina ahora publica también `/tcp/8081/ws` (para Cloudflare). Falta la prueba
-    real **vía `wss` por Cloudflare Tunnel** y con **2 móviles** (queda para el despliegue).
+| Migración | Cambio |
+|---|---|
+| 2→3, 3→4 | `verified`; índice `messages(conversationId, timestamp)` (heredadas) |
+| 4→5 | Tablas `likes` y `blocked_peers` (Nyx) |
+| 5→6 | Fuera `contacts.sharedSecret` (se deriva al leer) |
+| 6→7 | Estado del ratchet y huellas de lo ya visto |
+| 7→8 | `messages.ciphertext` → `payload` + `encrypted` (lo antiguo se convierte en segundo plano, `ChatService.unsealHistory`) |
+| 8→9 | `contacts.peerProtocol` / `announcedProtocol` |
 
-## Próximos pasos (según el plan)
+Destructiva solo desde la v1. **Cada cambio de esquema es una `Migration` + subir versión.**
+`MigrationSqlTest` (JVM) compara el SQL con el esquema exportado; `MigrationTest`
+(`:data:connectedDebugAndroidTest`, no destructivo) migra SQLite real.
 
-> **Recordatorio de objetivo:** Krypta es para **WAN**. mDNS es solo un atajo para la prueba
-> LAN inmediata; el descubrimiento real es **DHT + rendezvous** (ya implementado en el bridge,
-> pendiente de desplegar la infra y de orquestarlo por contacto en el cliente).
+## Puente Go (`native-bridge/libp2p/`)
 
-1. **Desplegar el nodo en la Mac Catalina vía Cloudflare Tunnel** (sección WSS de
-   [infra/node/README.md](../infra/node/README.md)): `krypta.neto.chat` → `localhost:8081`, y
-   pegar `/dns4/krypta.neto.chat/tcp/443/wss/p2p/<PeerID>` en "Nodo WAN". Pruebas con 2 móviles
-   (LAN por mDNS, WAN por el nodo).
-2. **DCUtR + endurecer relay (gate NAT)**: con 2 teléfonos en **CGNAT** de operadoras
-   distintas, medir conexión directa (DCUtR) vs fallback a relay. El relay ya está activo en
-   el nodo; falta validar/instrumentar. Bloqueado por hardware (2 SIMs).
-3. **DCUtR en celular (gate NAT)**: medir upgrade directo vs. relay con 2 SIMs CGNAT.
-4. **Ahorro de batería fino**: bajar el ritmo del `wanLoop` cuando el wake está conectado
-   (hoy 30 s fijos; con wake+exención de Doze podría espaciarse bastante).
-5. **QR del número de seguridad** (mejora UX de la verificación anti-MITM ya existente):
-   escanear en vez de leer 60 dígitos — requiere CameraX + lector.
-6. **Ventana de solape** del rendezvous en el cambio de día (UTC).
-7. **Fase 1 (infra)**: desplegar ~5 nodos fijos (hoy hay 1: bootstrap + relay + buzón + wake).
+go-libp2p **v0.48**, Go 1.26, compilado con `build-aar.sh` a `native-bridge/libs/nyx-p2p.aar`
+(fuera de git, ~79 MB, 4 ABIs). Flags obligatorias: `-checklinkname=0` (por `wlynxg/anet`) y
+páginas de **16 KB** (`-z,max-page-size=16384`, exigido por Play). Gradle no lo regenera:
+tras tocar un `.go` hay que correr el script. Archivos: `bridge.go` (host, DHT, mensajería,
+llamadas, buzón v1/v2, wake, relay), `board.go` (tablón y likes), `report.go` (sellado y envío
+de denuncias), `gater.go`, `dial_ranker.go`, `conn_prune.go`. Solo tipos compatibles con
+gomobile en la API; lo asíncrono va por interfaces de callback.
+
+## Nodo (`infra/nyx-node/`)
+
+Binario Go independiente, go-libp2p **v0.38 + Go 1.22** (fijado para poder compilarlo para la
+Mac Catalina; interopera con los móviles en v0.48). Servicios, cada uno en su archivo:
+
+| Archivo | Protocolos | Almacenamiento y límites |
+|---|---|---|
+| `main.go` | DHT servidor, `/nyx/msg/1.0.0` (sonda) | identidad `node.key` (PeerID estable) |
+| `relay.go` | Circuit Relay v2 | 1 GiB por dirección y circuito, 6 h, 512 reservas (32 por IP, 512 por ASN: CGNAT móvil) |
+| `mailbox.go` | `/nyx/mbx/{put,get}/{1,2}.0.0` | blob ≤64 KiB, ≤200 msgs / 5 MiB por destinatario, TTL 7 días, ack-para-borrar |
+| `wake.go` | `/nyx/wake/{1,2}.0.0` | sin estado; ping cada 50 s |
+| `board.go` | `/nyx/board/{publish,query,delete}/1.0.0` | tarjeta ≤96 KiB, ≤5000 por categoría, TTL 48 h |
+| `like.go` | `/nyx/like/{put,get}/1.0.0` | cuota propia, ≤500 pendientes, TTL 30 días |
+| `report.go` | `/nyx/report/1.0.0` + `banned.txt` | sobres opacos, TTL 180 días |
+
+El nodo **no registra actividad por usuario** (solo imprime sus límites al arrancar), y
+`deploy-vps.sh` deja el journal del sistema con retención de 30 días. Dos cajas en producción;
+`check-nodes.sh` comprueba buzón, wake, relay, ida y vuelta y depósito ciego en cada una.
+Herramientas: `cmd/nyx-report` (moderación sobre todas las cajas) y `cmd/peerid-check`
+(verifica que un `node.key` respaldado deriva el PeerID correcto).
+
+## Pruebas
+
+- **JVM** (`./gradlew testDebugUnitTest`): 406 tests a 5 oct 2026. Cubren `ChatService`
+  (entrega, ack, bloqueo, reintento, borrado), `CallService` (dos extremos en memoria),
+  `LikeService`, `ReportService`, ratchet (propiedades y concurrencia), migraciones, avatar
+  (incluido un golden generado con el gemelo Python) y los contenidos de la Ayuda.
+- **Go**: `native-bridge/libp2p` y `infra/nyx-node` (`go test ./...`), con sondas opcionales
+  contra los nodos vivos (`MBX_ADDR`, `WAKE_ADDR`) y `relay_test.go`, que falla con límites
+  infinitos.
+- **Instrumentados**: `:data:connectedDebugAndroidTest` es seguro. **`:app:connectedDebugAndroidTest`
+  desinstala la app y borra la identidad**: solo en un emulador o tras exportar un `.nybk`.
+- **En vivo**: lo que falta confirmar con dos teléfonos está en
+  [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md).
+
+## Límites conocidos
+
+- El nodo ve **metadatos**: IP, horario de conexión, que dos PeerID comparten rendezvous, y en
+  el buzón v1 y los likes, remitente y destinatario. El buzón ciego quita el grafo social del
+  disco, no de la conexión en vivo.
+- Los trozos de archivo de 48 KiB siguen siendo reconocibles por tamaño (no hay tráfico de
+  relleno).
+- La edad es autodeclarada.
+- Sin Telecom (`phoneCall`), sin adaptación de bitrate en vídeo, sin verificación en vivo de
+  DCUtR en celular.
+- Post-cuántico: pendiente (ver [SYNC-KRYPTA.md](SYNC-KRYPTA.md)).

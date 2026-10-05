@@ -3,27 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Política de Privacidad — Krypta</title>
+<title>Política de Privacidad — Nyx</title>
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #fbfefc;
-    --fg: #1a1c1b;
-    --muted: #52605c;
+    --bg: #f9f8ff;
+    --fg: #1c1b1f;
+    --muted: #474650;
     --card: #ffffff;
-    --border: #d9e2df;
-    --accent: #006a60;
-    --accent-bg: #e2f5f1;
+    --border: #c7c5d1;
+    --accent: #4e56ab;
+    --accent-bg: #e3dfff;
+    --warn-bg: #fdf0ef;
+    --warn-border: #f2b9b7;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0f1412;
-      --fg: #e6ece9;
-      --muted: #a3b3ad;
-      --card: #171d1b;
-      --border: #2a3532;
-      --accent: #5fd9c6;
-      --accent-bg: #143430;
+      --bg: #131218;
+      --fg: #e2e2e9;
+      --muted: #c7c5d1;
+      --card: #1c1b22;
+      --border: #474650;
+      --accent: #c0c0ff;
+      --accent-bg: #333e93;
+      --warn-bg: #2e2224;
+      --warn-border: #7a4f4e;
     }
   }
   * { box-sizing: border-box; }
@@ -37,11 +41,9 @@
   .wrap {
     max-width: 780px;
     margin: 0 auto;
-    padding: 48px 20px 80px;
+    padding: 48px 16px 80px;
   }
-  header {
-    margin-bottom: 40px;
-  }
+  header { margin-bottom: 40px; }
   .badge {
     display: inline-flex;
     align-items: center;
@@ -54,16 +56,8 @@
     border-radius: 999px;
     margin-bottom: 16px;
   }
-  h1 {
-    font-size: 28px;
-    margin: 0 0 8px;
-    letter-spacing: -0.01em;
-  }
-  .subtitle {
-    color: var(--muted);
-    font-size: 14px;
-    margin: 0;
-  }
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); font-size: 14px; margin: 0; }
   h2 {
     font-size: 19px;
     margin: 40px 0 12px;
@@ -71,6 +65,7 @@
     border-top: 1px solid var(--border);
   }
   h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
   p { margin: 0 0 14px; }
   ul { margin: 0 0 14px; padding-left: 22px; }
   li { margin-bottom: 8px; }
@@ -81,13 +76,10 @@
     padding: 18px 20px;
     margin: 0 0 20px;
   }
+  .card.warn { background: var(--warn-bg); border-color: var(--warn-border); }
   .card p:last-child, .card ul:last-child { margin-bottom: 0; }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 0 0 14px;
-    font-size: 14px;
-  }
+  .table-wrap { overflow-x: auto; margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td {
     text-align: left;
     padding: 10px 12px;
@@ -128,24 +120,28 @@
 <div class="wrap">
 
   <header>
-    <span class="badge">🔒 Krypta</span>
+    <span class="badge">🌙 Nyx</span>
     <h1>Política de Privacidad</h1>
-    <p class="subtitle">Última actualización: 13 de agosto de 2026</p>
+    <p class="subtitle">Última actualización: 5 de octubre de 2026</p>
   </header>
 
   <nav class="toc">
     <p>Contenido</p>
     <ol>
       <li><a href="#resumen">Resumen</a></li>
+      <li><a href="#edad">Solo para mayores de 18 años</a></li>
       <li><a href="#identidad">Identidad y cuenta</a></li>
       <li><a href="#mensajes">Mensajes, multimedia y llamadas</a></li>
+      <li><a href="#tablon">El tablón: lo que es público</a></li>
+      <li><a href="#interes">“Me interesa” y match</a></li>
+      <li><a href="#bloqueo">Bloquear y denunciar</a></li>
       <li><a href="#dispositivo">Datos en tu dispositivo</a></li>
-      <li><a href="#servidor">Datos en el nodo de señalización</a></li>
+      <li><a href="#nodos">Datos en los nodos de Nyx</a></li>
       <li><a href="#permisos">Permisos del sistema</a></li>
       <li><a href="#backup">Copias de seguridad</a></li>
       <li><a href="#terceros">Terceros, anuncios y analítica</a></li>
       <li><a href="#seguridad">Seguridad</a></li>
-      <li><a href="#menores">Menores de edad</a></li>
+      <li><a href="#control">Cómo controlar y borrar tus datos</a></li>
       <li><a href="#cambios">Cambios en esta política</a></li>
       <li><a href="#contacto">Contacto</a></li>
     </ol>
@@ -153,153 +149,286 @@
 
   <h2 id="resumen">1. Resumen</h2>
   <div class="card">
-    <p><strong>Krypta es una app de mensajería descentralizada y cifrada de extremo a
-    extremo (E2EE).</strong> No existe una cuenta de usuario, ni un servidor central que
-    almacene tus conversaciones. Tu identidad es un par de claves criptográficas generado
-    y guardado únicamente en tu dispositivo. Los mensajes viajan directamente entre tu
-    teléfono y el de tu contacto (o, si uno de los dos está desconectado, se guardan
-    cifrados y de forma temporal en un nodo de la red hasta ser entregados). Nadie más que
-    los dos extremos de la conversación puede leer su contenido — incluido el propio nodo
-    que ayuda a encontrarse y entregar mensajes.</p>
+    <p><strong>Nyx es una app para conocer gente, solo para mayores de 18 años, con
+    mensajería cifrada de extremo a extremo.</strong> No hay cuenta, ni número de teléfono,
+    ni correo: tu identidad es un par de claves criptográficas que se genera y se guarda en
+    tu teléfono.</p>
+    <p>Nyx tiene dos partes, y en cuanto a privacidad funcionan al revés:</p>
+    <ul>
+      <li><strong>Las conversaciones son privadas.</strong> Mensajes, fotos, notas de voz y
+      llamadas se cifran de extremo a extremo. Solo pueden leerlas tú y la otra persona;
+      ni nosotros ni los nodos que ayudan a entregarlas.</li>
+      <li><strong>El tablón es público.</strong> Si publicas una tarjeta para que te
+      encuentren, su contenido (apodo, franja de edad, intereses, presentación y avatar
+      dibujado) viaja sin cifrar y lo puede ver cualquier usuario de Nyx durante 48 horas
+      como máximo. Publicarla es opcional y la puedes retirar cuando quieras.</li>
+    </ul>
+    <p>Nadie puede escribirte sin que el interés sea mutuo, y no usamos analítica, anuncios
+    ni servicios de terceros.</p>
   </div>
 
-  <h2 id="identidad">2. Identidad y cuenta</h2>
-  <p>Krypta no pide número de teléfono, correo electrónico ni ningún dato personal para
-  usarse. Al abrir la app por primera vez se genera localmente un par de claves Ed25519;
-  el identificador público derivado de esa clave (tu <strong>PeerID</strong>) es lo único
-  que compartes con tus contactos para que puedan añadirte. Esa clave nunca sale de tu
-  dispositivo salvo que tú decidas exportarla en una copia de seguridad (ver
-  <a href="#backup">sección 7</a>).</p>
+  <h2 id="edad">2. Solo para mayores de 18 años</h2>
+  <p>Nyx es para personas adultas. Al abrir la app por primera vez tienes que declarar que
+  tienes 18 años o más; si no lo haces, la app se cierra. Es una
+  <strong>autodeclaración</strong>: Nyx no tiene cuentas ni pide documentos, así que no
+  puede comprobar tu edad, y preferimos decirlo claramente. Esa declaración se guarda solo
+  en tu teléfono.</p>
+  <p>No recopilamos a sabiendas datos de menores. Si sabemos que una tarjeta del tablón es
+  de un menor o lo representa, la retiramos y expulsamos a quien la publicó. Está prohibido
+  cualquier contenido que explote o abuse sexualmente de menores; cuando proceda, lo
+  denunciamos a las autoridades competentes.</p>
 
-  <h2 id="mensajes">3. Mensajes, multimedia y llamadas</h2>
-  <p>Todo el contenido que envías — texto, imágenes, GIF, stickers, archivos, notas de voz
-  y audio/vídeo de llamadas — se cifra en tu dispositivo antes de salir de él, con una clave derivada
-  por Diffie-Hellman (X25519) exclusiva entre tú y cada contacto. Ni el nodo de
-  señalización ni ningún tercero tienen esa clave, por lo que no pueden leer, escuchar ni
-  ver ese contenido; solo ven bytes cifrados de tamaño variable.</p>
+  <h2 id="identidad">3. Identidad y cuenta</h2>
+  <p>Al abrir Nyx por primera vez se genera en tu teléfono un par de claves Ed25519. Del
+  lado público se obtiene tu <strong>PeerID</strong>, el identificador con el que te
+  encuentran tus contactos y con el que se firma todo lo que publicas. La clave privada está
+  protegida con el almacén de claves del sistema (Android Keystore) y no sale de tu teléfono
+  salvo que la exportes tú en una copia de seguridad (ver
+  <a href="#backup">sección 11</a>).</p>
+  <p>Un PeerID no contiene tu nombre ni ningún dato tuyo. Pero si publicas una tarjeta en el
+  tablón, tu PeerID pasa a ser visible junto a ella (ver <a href="#tablon">sección 5</a>).</p>
+
+  <h2 id="mensajes">4. Mensajes, multimedia y llamadas</h2>
+  <p>Todo lo que envías en una conversación —texto, fotos, GIF, stickers, archivos, notas de
+  voz y el audio y vídeo de las llamadas— se cifra en tu teléfono antes de salir. La clave
+  se acuerda entre tu teléfono y el de tu contacto (X25519) y no la tiene nadie más. Con los
+  contactos cuya app también lo admite, Nyx cambia la clave a cada mensaje (doble ratchet),
+  de forma que aunque alguien obtuviera más adelante tu identidad, no podría descifrar los
+  mensajes anteriores. Es una función reciente; con los contactos que tengan una versión
+  antigua de la app, la clave sigue siendo fija.</p>
   <ul>
-    <li><strong>Entrega directa:</strong> si ambos dispositivos están en línea, el mensaje
-    viaja directamente entre ellos (p2p, a veces a través de un repetidor de tráfico
-    cifrado que tampoco puede leerlo).</li>
-    <li><strong>Entrega diferida:</strong> si el destinatario está desconectado, el
-    mensaje cifrado se deposita temporalmente en un buzón del nodo de señalización hasta
-    que se recoge (ver <a href="#servidor">sección 5</a>).</li>
+    <li><strong>Entrega directa:</strong> si los dos estáis conectados, el mensaje va de un
+    teléfono al otro, a veces a través de un repetidor que reenvía datos cifrados y no
+    puede leerlos.</li>
+    <li><strong>Entrega diferida:</strong> si la otra persona está desconectada, el mensaje
+    cifrado espera en un buzón de un nodo de Nyx hasta que lo recoge (ver
+    <a href="#nodos">sección 9</a>).</li>
+  </ul>
+  <p>Solo puedes conversar con alguien cuando el interés es mutuo o cuando os habéis añadido
+  como contactos a propósito, intercambiando el PeerID. Nyx descarta los mensajes y las
+  llamadas de quien no es tu contacto.</p>
+
+  <h2 id="tablon">5. El tablón: lo que es público</h2>
+  <div class="card warn">
+    <p><strong>Esta es la única parte de Nyx que no está cifrada, y es así a propósito:</strong>
+    su función es que otras personas te encuentren.</p>
+  </div>
+  <p>Si publicas una tarjeta, se envía a los nodos de Nyx y cualquier persona que use la app
+  puede verla. La tarjeta contiene:</p>
+  <ul>
+    <li>tu <strong>apodo</strong> (no tiene que ser tu nombre real);</li>
+    <li>la <strong>franja de edad</strong> que indiques;</li>
+    <li>tus <strong>intereses</strong> y tu <strong>presentación</strong>, tal como los escribas;</li>
+    <li>tu <strong>avatar</strong>, que siempre es un rostro dibujado por la app: por defecto
+    se genera a partir de tu PeerID, o a partir de los rasgos que describas. Nyx no permite
+    publicar fotos en el tablón;</li>
+    <li>tu <strong>PeerID</strong>, que el nodo asocia a la tarjeta para saber quién la
+    publicó.</li>
+  </ul>
+  <p>Lo que debes saber:</p>
+  <ul>
+    <li><strong>Nada se publica solo.</strong> Editar tu perfil no publica nada; solo el botón
+    de publicar envía una copia de cómo está en ese momento. Antes de la primera publicación
+    tienes que aceptar los Términos de uso.</li>
+    <li><strong>Caduca sola.</strong> El nodo borra la tarjeta a las <strong>48 horas</strong>.
+    Puedes retirarla antes, al instante, desde tu perfil.</li>
+    <li><strong>Lo que es público se puede copiar.</strong> Mientras tu tarjeta esté
+    publicada, otra persona podría guardarla o hacerle una captura, y esa copia ya no
+    depende de Nyx. No pongas en ella nada que no quieras que se vea.</li>
+    <li><strong>Mirar el tablón no publica nada.</strong> Puedes usarlo solo para mirar. El
+    filtrado de tarjetas (por ejemplo, ocultar a quien has bloqueado) se hace en tu teléfono,
+    para no contarle al nodo a quién buscas o a quién evitas.</li>
+    <li><strong>Moderación.</strong> El contenido del tablón debe cumplir las Normas de
+    comunidad. El operador de Nyx puede retirar tarjetas y expulsar del tablón a quien las
+    incumpla (ver <a href="#bloqueo">sección 7</a>).</li>
   </ul>
 
-  <h2 id="dispositivo">4. Datos que se guardan en tu dispositivo</h2>
-  <p>Toda tu información — contactos, historial de mensajes, notas de voz, archivos
-  recibidos y el estado de verificación de identidad de cada contacto — se guarda
-  localmente en tu teléfono (base de datos local de la app) y nunca se envía a ningún
-  servidor. Si desinstalas la app o borras sus datos, esa información se pierde salvo que
-  hayas hecho una copia de seguridad manual.</p>
-  <p>También puedes borrar esos datos de forma selectiva sin desinstalar la app:
-  <strong>vaciar una conversación</strong> (borra sus mensajes y los archivos/fotos/notas de
-  voz asociados, conservando el contacto) o <strong>eliminar un contacto</strong> (además
-  borra el contacto y detiene su descubrimiento en la red). Ambas acciones son locales,
-  inmediatas e irreversibles — no existe una copia en ningún servidor que restaurar.</p>
+  <h2 id="interes">6. “Me interesa” y match</h2>
+  <p>Cuando tocas “Me interesa” en una tarjeta, se envía a esa persona un aviso cifrado. Si
+  está desconectada, espera en un nodo hasta que lo recoge. Un “me interesa” no permite
+  escribirte: el chat solo se abre cuando las dos personas han mostrado interés (un
+  <strong>match</strong>). Quién te ha dado “me interesa” y con quién tienes match se guarda
+  solo en tu teléfono.</p>
+  <p>Mientras un “me interesa” espera en el nodo, el nodo sabe de qué PeerID viene y a qué
+  PeerID va, aunque no sepa quiénes sois. Se borra al recogerlo o, como máximo, a los
+  <strong>30 días</strong>. El apodo de la tarjeta en la que tocaste “Me interesa” se guarda
+  en tu teléfono para poder poner nombre al contacto si hay match.</p>
+
+  <h2 id="bloqueo">7. Bloquear y denunciar</h2>
+  <h3>Bloquear</h3>
+  <p>Bloquear a alguien es local, inmediato y silencioso: esa persona no recibe ningún aviso,
+  y sus mensajes, llamadas y “me interesa” dejan de llegarte, y su tarjeta deja de
+  aparecerte en el tablón. La lista de bloqueados se guarda solo en tu teléfono y puedes
+  revisarla y deshacerla en <em>Ajustes › Privacidad</em>.</p>
+  <h3>Denunciar</h3>
+  <p>Puedes denunciar a alguien desde su tarjeta, desde el chat o desde un mensaje que te haya
+  enviado. Denunciar bloquea a esa persona al momento, aunque el envío de la denuncia falle.
+  La denuncia contiene:</p>
+  <ul>
+    <li>el PeerID de la persona denunciada y el motivo que elijas;</li>
+    <li>la nota que escribas, si escribes alguna;</li>
+    <li><strong>solo si lo marcas tú</strong>, un fragmento de vuestra conversación (el
+    texto; las fotos y los archivos no se adjuntan). Antes de enviarlo ves exactamente qué
+    se va a enviar. Es la única situación en la que el contenido de una conversación sale
+    del cifrado de extremo a extremo, y solo ocurre por decisión tuya. Si no lo marcas, no
+    se envía ni una palabra de la conversación.</li>
+  </ul>
+  <p>La denuncia se cifra en tu teléfono con la clave pública del operador de Nyx. El nodo
+  la guarda sin poder leerla; solo el operador la descifra, en su propio equipo y no en el
+  nodo. Para que el operador no pueda demostrar quién escribió cada denuncia, el cifrado se
+  hace con una clave de un solo uso y no con tu identidad. Aun así, el nodo ve qué PeerID se
+  la entregó, igual que en cualquier conexión, y lo usa para frenar denuncias falsas en
+  masa. El nodo borra las denuncias a los <strong>180 días</strong>.</p>
+  <p>Con una denuncia, el operador puede <strong>expulsar del tablón</strong> el PeerID
+  denunciado: sus tarjetas dejan de mostrarse y no puede publicar otras. Para ello se guarda
+  una lista de PeerID expulsados en los nodos. El operador <strong>no puede</strong> leer
+  vuestras conversaciones, ni borrar mensajes, ni impedir que dos personas que ya son
+  contactos sigan hablando: eso solo lo controlas tú con el bloqueo.</p>
+  <p>Si la denuncia no se puede entregar, la app te lo dice y te ofrece guardarla en tu
+  teléfono, para que no creas que alguien la va a leer.</p>
+
+  <h2 id="dispositivo">8. Datos que se guardan en tu dispositivo</h2>
+  <p>Casi todo lo que maneja Nyx está solo en tu teléfono: tus contactos, el historial de
+  conversaciones, los archivos y notas de voz, tus “me interesa” y matches, tu lista de
+  bloqueados, el borrador de tu perfil, tu declaración de edad y la aceptación de los
+  Términos. La base de datos está cifrada (SQLCipher) con una clave protegida por el
+  almacén de claves del sistema, y los adjuntos también se guardan cifrados.</p>
+  <p>Puedes borrar datos sin desinstalar la app: <strong>vaciar una conversación</strong>
+  (borra sus mensajes y los archivos asociados, conservando el contacto) o
+  <strong>eliminar un contacto</strong> (además borra el contacto y deja de buscarlo en la
+  red). Ambas acciones son inmediatas y no se pueden deshacer: no existe una copia en ningún
+  servidor. Si desinstalas la app, todo se pierde salvo que tengas una copia de seguridad.</p>
+  <div class="table-wrap">
   <table>
     <tr><th>Dato</th><th>Dónde se guarda</th><th>Quién lo ve</th></tr>
-    <tr><td>Nombre y PeerID de tus contactos</td><td>Solo tu dispositivo</td><td>Solo tú</td></tr>
-    <tr><td>Historial de conversaciones</td><td>Solo tu dispositivo</td><td>Solo tú y tu contacto (extremo a extremo)</td></tr>
-    <tr><td>Estado de verificación (número de seguridad / QR)</td><td>Solo tu dispositivo</td><td>Solo tú</td></tr>
+    <tr><td>Contactos (nombre y PeerID)</td><td>Tu teléfono</td><td>Solo tú</td></tr>
+    <tr><td>Conversaciones y adjuntos</td><td>Tu teléfono (cifrados)</td><td>Tú y la otra persona</td></tr>
+    <tr><td>“Me interesa”, matches y bloqueados</td><td>Tu teléfono</td><td>Solo tú</td></tr>
+    <tr><td>Borrador del perfil y avatar</td><td>Tu teléfono</td><td>Solo tú, hasta que lo publiques</td></tr>
+    <tr><td>Tarjeta publicada</td><td>Nodos de Nyx, máx. 48 h</td><td>Cualquier usuario de Nyx</td></tr>
+    <tr><td>Declaración 18+ y aceptación de Términos</td><td>Tu teléfono</td><td>Solo tú</td></tr>
   </table>
+  </div>
 
-  <h2 id="servidor">5. Datos en el nodo de señalización</h2>
-  <p>Krypta usa uno o varios nodos de infraestructura para tres tareas: ayudarte a
-  encontrar a tus contactos en la red (descubrimiento), retransmitir tráfico cifrado
-  cuando la conexión directa no es posible (repetidor), y guardar temporalmente mensajes
-  cifrados cuando el destinatario está desconectado (buzón). En ninguno de los tres casos
-  el nodo puede leer el contenido de tus mensajes: solo maneja bloques de datos cifrados
-  y opacos.</p>
-  <ul>
-    <li>Los mensajes depositados en el buzón se identifican por el PeerID del
-    destinatario, se autentican con la propia conexión criptográfica del remitente, y se
-    borran automáticamente al ser recogidos o, como máximo, a los <strong>7 días</strong>.</li>
-    <li>Existen límites de uso por destinatario (máx. ~200 mensajes o 5 MiB en buzón a la
-    vez) para evitar abuso, aplicados sobre datos cifrados que el nodo no puede
-    interpretar.</li>
-    <li>El nodo no guarda un registro permanente de quién habla con quién más allá de lo
-    estrictamente necesario para operar el buzón y el repetidor.</li>
-  </ul>
+  <h2 id="nodos">9. Datos en los nodos de Nyx</h2>
+  <p>Nyx funciona sin un servidor central de conversaciones, pero usa nodos de
+  infraestructura que ayudan a los teléfonos a encontrarse y a entregarse cosas. Hoy son dos,
+  alojados por proveedores de servidores en <strong>Brasil</strong> (São Paulo) y en
+  <strong>Estados Unidos</strong> (Nueva Jersey), así que tus datos pueden pasar por esos
+  países. Esto es lo que guardan:</p>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Qué</th><th>Qué ve el nodo</th><th>Cuánto tiempo</th></tr>
+    <tr><td>Mensajes en espera (buzón)</td><td>Datos cifrados que no puede abrir. Con
+    contactos que tengan Nyx al día, van bajo una etiqueta opaca, sin remitente ni
+    destinatario; si no, con los dos PeerID y la hora.</td><td>Hasta que se recogen, máx.
+    7 días</td></tr>
+    <tr><td>Tarjetas del tablón</td><td>Todo su contenido, en claro, y el PeerID de quien
+    la publicó.</td><td>Máx. 48 horas, o hasta que la retires</td></tr>
+    <tr><td>“Me interesa” en espera</td><td>De qué PeerID viene y a cuál va.</td><td>Hasta
+    que se recoge, máx. 30 días</td></tr>
+    <tr><td>Denuncias</td><td>Datos cifrados que no puede abrir y el PeerID que la
+    entregó.</td><td>180 días</td></tr>
+    <tr><td>Lista de expulsados</td><td>PeerID expulsados del tablón.</td><td>Hasta que el
+    operador revoque la expulsión</td></tr>
+  </table>
+  </div>
+  <p>Además, por cómo funciona cualquier red, el nodo <strong>ve tu dirección IP</strong>
+  mientras estás conectado, sabe cuándo lo estás, y retransmite tráfico cifrado cuando dos
+  teléfonos no pueden conectarse directamente. Para que tú y tu contacto os encontréis, los
+  dos anunciáis en la red el mismo punto de cita (cambia cada día), así que el nodo
+  <strong>puede deducir que dos PeerID se conocen</strong>, aunque no pueda leer nada de lo
+  que os decís.</p>
+  <p>El software del nodo no lleva un registro de actividad: no anota quién se conecta, qué
+  consulta ni a quién escribe. Los registros técnicos del propio servidor se borran
+  automáticamente al cabo de unos 30 días.</p>
 
-  <h2 id="permisos">6. Permisos del sistema</h2>
-  <p>Krypta solicita permisos de Android solo para las funciones que los necesitan, y
-  nunca los usa para recopilar datos con fines distintos a esa función:</p>
+  <h2 id="permisos">10. Permisos del sistema</h2>
+  <p>Nyx pide permisos de Android solo para las funciones que los necesitan, y no los usa
+  para nada más:</p>
+  <div class="table-wrap">
   <table>
     <tr><th>Permiso</th><th>Para qué se usa</th></tr>
-    <tr><td>Internet / estado de red</td><td>Conectarse a la red y a tus contactos.</td></tr>
-    <tr><td>Cámara</td><td>Únicamente para escanear el código QR de verificación de
-    identidad de un contacto (no se usa para fotos salvo que tú elijas adjuntar una desde
-    la galería/cámara al enviarla).</td></tr>
-    <tr><td>Micrófono</td><td>Grabar notas de voz y llamadas de voz/vídeo que tú
-    inicies.</td></tr>
-    <tr><td>Notificaciones</td><td>Avisarte de mensajes y llamadas entrantes.</td></tr>
+    <tr><td>Internet / estado de la red y del WiFi</td><td>Conectarse a la red de Nyx y a tus
+    contactos, y reconectar al cambiar de red.</td></tr>
+    <tr><td>Cámara</td><td>Escanear el código QR para verificar a un contacto, y enviar
+    vídeo en las videollamadas que tú actives.</td></tr>
+    <tr><td>Micrófono</td><td>Grabar notas de voz y hablar en las llamadas.</td></tr>
+    <tr><td>Notificaciones</td><td>Avisarte de mensajes, llamadas, “me interesa” y
+    matches.</td></tr>
     <tr><td>Notificación a pantalla completa</td><td>Mostrar una llamada entrante ocupando
-    la pantalla, como hace la app de teléfono, para que puedas contestarla con el móvil
-    bloqueado. Solo se usa para llamadas.</td></tr>
-    <tr><td>Vibración</td><td>Vibrar mientras suena una llamada entrante, para que te
-    enteres también con el teléfono en silencio.</td></tr>
-    <tr><td>Galería (solo escritura)</td><td>Guardar en <em>Imágenes › Krypta</em> las
-    capturas de pantalla que pidas tú desde el chat. Krypta no lee tu galería: para
-    adjuntar una foto usas el selector del sistema, que solo le entrega la imagen que
-    elijas.</td></tr>
+    la pantalla con el móvil bloqueado, como la app de teléfono. Solo se usa para
+    llamadas.</td></tr>
+    <tr><td>Vibración</td><td>Vibrar mientras suena una llamada, también con el teléfono en
+    silencio.</td></tr>
+    <tr><td>Biometría</td><td>Desbloquear Nyx con tu huella, tu cara o el PIN del teléfono,
+    si activas el bloqueo de la app. Lo comprueba el sistema; Nyx no recibe ni guarda tus
+    datos biométricos.</td></tr>
     <tr><td>Servicio en primer plano / inicio automático / optimización de batería</td>
-    <td>Mantener la app conectada para poder recibir mensajes y llamadas aunque no la
-    tengas abierta.</td></tr>
-    <tr><td>Descubrimiento en red local (multicast)</td><td>Encontrar contactos que estén
-    en la misma red WiFi, como atajo más rápido que la red WAN.</td></tr>
+    <td>Mantener la conexión para recibir mensajes y llamadas con la app cerrada. Nyx no
+    usa servicios de notificación de terceros.</td></tr>
+    <tr><td>Descubrimiento en red local (multicast)</td><td>Solo si lo activas en Ajustes:
+    encontrar contactos en la misma red WiFi.</td></tr>
   </table>
+  </div>
+  <p>Para adjuntar una foto se usa el selector del sistema, que solo entrega a Nyx la imagen
+  que eliges: Nyx no lee tu galería. Las capturas que pidas desde un chat se guardan en
+  <em>Imágenes › Nyx</em>.</p>
 
-  <h2 id="backup">7. Copias de seguridad</h2>
-  <p>Puedes exportar tu identidad y tu lista de contactos a un archivo cifrado
-  (<code>.krbk</code>) protegido con una contraseña que solo tú conoces. Ese archivo se
-  genera y se guarda donde tú decidas (almacenamiento del propio dispositivo, tarjeta SD,
-  nube personal, etc.) — Krypta no lo envía a ningún servidor. Sin tu contraseña, el
-  archivo es ilegible. Las claves compartidas con cada contacto no se incluyen en la copia:
-  se vuelven a derivar automáticamente al restaurar.</p>
+  <h2 id="backup">11. Copias de seguridad</h2>
+  <p>Nyx no se copia en la nube de Google. Puedes exportar tu identidad y tu lista de
+  contactos a un archivo cifrado (<code>.nybk</code>), protegido con una contraseña que solo
+  tú conoces, y guardarlo donde decidas. Nyx no lo envía a ningún sitio. Sin la contraseña
+  el archivo no se puede leer. La copia no incluye las conversaciones.</p>
 
-  <h2 id="terceros">8. Terceros, anuncios y analítica</h2>
-  <p>Krypta no incluye bibliotecas de analítica, rastreo publicitario ni reporte de
-  fallos de terceros. No hay anuncios. No vendemos, alquilamos ni compartimos tus datos
-  con nadie, porque no los recopilamos en primer lugar: el diseño de la app hace que ni
-  siquiera sus propios desarrolladores puedan acceder al contenido de tus
-  conversaciones.</p>
+  <h2 id="terceros">12. Terceros, anuncios y analítica</h2>
+  <p>Nyx no incluye bibliotecas de analítica, de publicidad ni de informes de fallos de
+  terceros, y no muestra anuncios. No vendemos ni compartimos datos con nadie. Aparte de la
+  tarjeta que tú publiques, el diseño de la app hace que ni el operador pueda acceder a lo
+  que haces en ella.</p>
 
-  <h2 id="seguridad">9. Seguridad</h2>
-  <p>Todo el contenido se cifra de extremo a extremo (AES-256-GCM con claves derivadas por
-  X25519/HKDF). Para protegerte de una posible suplantación de identidad, Krypta ofrece un
-  <strong>número de seguridad</strong> y verificación por código QR que puedes comparar con
-  tu contacto por otro canal para confirmar que hablas con quien crees.</p>
-  <p>Krypta <strong>bloquea la captura y la grabación de pantalla mientras tienes un chat
-  abierto</strong>, algo que la mayoría de las apps de mensajería no hace. El bloqueo es del
-  sistema operativo, no un truco de la app: el gesto de captura del teléfono se niega a
-  hacerla, cualquier aplicación que grabe o retransmita la pantalla — incluidas las que se
-  instalan para vigilar un dispositivo — recibe la ventana de Krypta en negro, la
-  conversación no se puede proyectar a una pantalla externa no segura y tampoco aparece en la
-  vista de aplicaciones recientes. La única captura posible de un chat es la que hagas tú
-  desde el propio chat. La protección se limita a esa pantalla, que es donde está el
-  contenido de tus conversaciones: el resto de la app (lista de chats, ajustes, ayuda) se
-  puede capturar con normalidad, y el bloqueo nunca afecta a otras aplicaciones de tu
-  teléfono. Lo que ninguna app puede evitar: que alguien fotografíe la pantalla con otra
-  cámara, o que tu propio contacto guarde lo que le envías.</p>
-  <p>Ningún sistema es perfecto: la seguridad de tus conversaciones depende también de
-  mantener tu dispositivo y tu copia de seguridad protegidos.</p>
+  <h2 id="seguridad">13. Seguridad</h2>
+  <p>El contenido se cifra de extremo a extremo (AES-256-GCM, con claves acordadas por
+  X25519). Para protegerte de una suplantación, Nyx ofrece un <strong>número de
+  seguridad</strong> y un código QR que puedes comparar con tu contacto para confirmar que
+  hablas con quien crees. El avatar dibujado no sirve para eso: cualquiera puede describir
+  la misma cara.</p>
+  <p>Mientras tienes un chat abierto, Nyx <strong>bloquea las capturas y la grabación de
+  pantalla</strong>: el sistema se niega a hacer la captura, las apps que graban o
+  retransmiten la pantalla reciben la ventana en negro, y la conversación no aparece en la
+  vista de apps recientes. La única captura posible de un chat es la que hagas tú desde el
+  propio chat. El resto de la app se puede capturar normalmente. Lo que ninguna app puede
+  evitar: que alguien fotografíe la pantalla con otra cámara, o que la otra persona guarde
+  lo que le envías.</p>
+  <p>Ningún sistema es perfecto: la seguridad también depende de que protejas tu teléfono y
+  tu copia de seguridad.</p>
 
-  <h2 id="menores">10. Menores de edad</h2>
-  <p>Krypta no está dirigida a menores de 16 años y no recopila conscientemente datos de
-  menores de esa edad.</p>
+  <h2 id="control">14. Cómo controlar y borrar tus datos</h2>
+  <p>Como Nyx no tiene cuentas, no hay una ficha tuya en un servidor que consultar o borrar:
+  lo controlas desde la app.</p>
+  <ul>
+    <li><strong>Tarjeta del tablón:</strong> retírala desde tu perfil; desaparece de los
+    nodos al momento.</li>
+    <li><strong>Conversaciones y contactos:</strong> vacía o elimina desde la app.</li>
+    <li><strong>Todo lo demás:</strong> al desinstalar Nyx se borra todo lo que hay en tu
+    teléfono. Lo que quede en los nodos (mensajes o “me interesa” sin recoger) caduca solo
+    en los plazos de la <a href="#nodos">sección 9</a>.</li>
+  </ul>
+  <p>Si quieres preguntar algo sobre datos asociados a tu PeerID en los nodos, escríbenos
+  (ver <a href="#contacto">sección 16</a>). Como no sabemos a quién corresponde cada PeerID,
+  necesitaremos que nos lo indiques.</p>
 
-  <h2 id="cambios">11. Cambios en esta política</h2>
-  <p>Si esta política cambia de forma relevante, se actualizará esta misma página con una
-  nueva fecha de "última actualización" y, cuando el cambio sea significativo, se avisará
-  dentro de la app.</p>
+  <h2 id="cambios">15. Cambios en esta política</h2>
+  <p>Si esta política cambia de forma relevante, se actualizará esta página con una nueva
+  fecha de “última actualización” y, si el cambio es importante, se avisará dentro de la
+  app.</p>
 
-  <h2 id="contacto">12. Contacto</h2>
-  <p>Para cualquier consulta sobre esta política o sobre el tratamiento de datos en
-  Krypta, escribe a <a href="mailto:info@vantix.click">info@vantix.click</a>.</p>
+  <h2 id="contacto">16. Contacto</h2>
+  <p>Para cualquier consulta sobre esta política o sobre el tratamiento de datos en Nyx,
+  escribe a <a href="mailto:info@vantix.click">info@vantix.click</a>.</p>
 
   <footer>
-    Krypta — mensajería descentralizada y cifrada de extremo a extremo.
+    Nyx — conocer gente, con conversaciones cifradas de extremo a extremo.
   </footer>
 
 </div>

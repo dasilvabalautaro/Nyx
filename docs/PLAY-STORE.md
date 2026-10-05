@@ -1,91 +1,127 @@
-# Salida a Google Play — estado y pendientes
+# Salida a Google Play — estado y pendientes (Nyx)
 
-Auditoría del 23 jul 2026 sobre el build de release real (`:app:bundleRelease`). Marca las
-casillas según se vayan cerrando; lo que está hecho lleva la fecha de verificación.
+Reescrito el **5 oct 2026** para Nyx (plan 6.4). La versión anterior era la auditoría de
+Krypta del 23 jul 2026; lo técnico que sigue valiendo (16 KB, R8, símbolos, sin backup) se
+ha conservado con los nombres de Nyx. Lo que decide si Nyx entra en Play ya no es técnico:
+es la política de contenido. El porqué de cada requisito de esa parte está en
+[NYX-POLITICA-CONTENIDO.md](NYX-POLITICA-CONTENIDO.md); aquí solo se lleva la cuenta.
+
+Marca las casillas según se cierren, con la fecha de verificación.
 
 ## Registro de versiones generadas
 
-**Anota aquí cada AAB que se genere, y marca cuál se subió**: Play rechaza un `versionCode`
-repetido, y el historial de git dice qué versión se compiló, pero no cuál llegó a la tienda
-— eso solo lo sabe quien la subió. Los huecos en la numeración sí están permitidos (solo
-tiene que ser creciente).
+**Anota aquí cada AAB que se genere y marca cuál se subió.** Play rechaza un `versionCode`
+repetido, y git dice qué se compiló pero no qué llegó a la tienda. Los huecos en la
+numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
+(`chat.neto.nyx`), así que empieza de cero: los números de Krypta no cuentan.
 
-| versionCode | versionName | Fecha        | Estado                                        |
-|-------------|-------------|--------------|-----------------------------------------------|
-| 3           | 1.2         | 23 jul 2026  | generado (¿subido?)                           |
-| 4           | 1.3         | 31 jul 2026  | **subido a Play**                             |
-| 5           | 1.4         | 7 ago 2026   | generado — añade el nodo primario de São Paulo |
-| 6           | 1.5         | 13 ago 2026  | generado — fiabilidad de avisos, GIF animado, FLAG_SECURE |
-
-> La 4 se subió **antes** de que el VPS de São Paulo entrara en `DEFAULT_BOOTSTRAP`, así que
-> esa versión solo conoce los dos nodos domésticos. De ahí la 5: es lo que lleva el nodo
-> primario a los usuarios nuevos.
+| versionCode | versionName | Fecha | Estado |
+|-------------|-------------|-------|--------|
+| 1           | 1.0         | —     | en `app/build.gradle.kts`; aún no se ha generado ningún AAB para Play |
 
 ## Listo
 
-- [x] **Keystore de producción**: `keystore.properties` (git-ignored) relleno y apuntando a
-      `~/keystores/krypta/krypta.jks`; `hasReleaseKeystore` en
-      [app/build.gradle.kts](../app/build.gradle.kts) selecciona la firma real y cae al
-      keystore de depuración solo si falta. AAB firmado generado (~82 MB).
+### Técnico
+- [x] **Keystore propio de Nyx** (14 ago 2026): `~/keys/keys_apk/nyx.jks` vía
+      `keystore.properties` (git-ignored). **Nunca el de Krypta**: compartirlo ataría los dos
+      productos a una misma clave de Play App Signing. Verificado que `:app:assembleRelease
+      -PslimAbi` firma con `CN=Arturo Silva` (SHA-256 `f83a8f2b…19d1`).
 - [x] **R8 activo** con las reglas que preservan el puente gomobile (`go.**`,
-      `chat.neto.krypta.bridge.**`), verificado en dispositivo.
-- [x] **Símbolos nativos para Play**: `ndk { debugSymbolLevel = "FULL" }` (libgojni.so no
-      pasa por el build nativo de AGP; sin esto Play no recibe símbolos).
-- [x] **targetSdk 36** (por encima del mínimo exigido a apps nuevas).
-- [x] **Páginas de 16 KB** (23 jul): `build-aar.sh` enlaza con
-      `-extldflags=-Wl,-z,max-page-size=16384`; las 4 ABIs de `libgojni.so` a `0x4000` y
-      `zipalign -c -P 16 -v 4` en verde. Requisito de Play para targetSdk ≥ 35 desde el
-      1 nov 2025. **Al regenerar el AAR hay que volver a comprobarlo.**
-- [x] **Sin copia automática de Google** (23 jul): `allowBackup="false"` + exclusiones
-      explícitas en los dos XML. Antes la identidad Ed25519 y la base de mensajes subían al
-      Drive del usuario. Verificado: `dumpsys package` ya no lista `ALLOW_BACKUP`.
-- [x] **Política de privacidad redactada**: [politica-privacidad.html](politica-privacidad.html).
-- [x] **FGS `specialUse`, lado app** (31 jul): el manifiesto declara
-      `foregroundServiceType="specialUse|microphone"` con su
-      `<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE">` — verificado en
-      el manifiesto **fusionado** del release, no solo en el fuente. El texto de la
-      justificación nombra la tecnología y, sobre todo, el motivo por el que ningún otro tipo
-      encaja (no hay push de terceros), que es el argumento que busca el revisor. La §6 de la
-      política lo explica además en lenguaje de usuario. Falta solo el formulario de Console,
-      abajo.
-- [x] **Permisos explicados al usuario** (31 jul): la §6 de la política tiene una tabla
-      permiso → para qué, y su fila "Servicio en primer plano / inicio automático /
-      optimización de batería" cubre también `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
+      `chat.neto.nyx.bridge.**`, `go.Seq$Proxy`) en [app/proguard-rules.pro](../app/proguard-rules.pro).
+- [x] **Símbolos nativos para Play**: `ndk { debugSymbolLevel = "FULL" }`.
+- [x] **targetSdk 36**.
+- [x] **Páginas de 16 KB**: `build-aar.sh` enlaza con `-z,max-page-size=16384`; las 4 ABIs
+      de `libgojni.so` en `0x4000`, comprobado de nuevo al regenerar el AAR (16 ago, 24 sep).
+      **Hay que volver a comprobarlo cada vez que se regenere el AAR.**
+- [x] **Sin copia automática de Google**: `allowBackup="false"` y exclusiones en los dos XML.
+      La única copia es el `.nybk` cifrado con la contraseña del usuario.
+- [x] **FGS `specialUse`, lado app**: `foregroundServiceType="specialUse|microphone"` con su
+      `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`. Falta el formulario de Console (abajo).
+- [x] **Datos locales cifrados** (24 sep 2026): base SQLCipher, identidad envuelta con el
+      Keystore, adjuntos cifrados en reposo.
 
-## Bloqueantes de ficha (trámite, no código)
+### Lo que exige la política de contenido generado por usuarios (UGC)
+- [x] **Bloquear** (plan 4.1–4.3, 23 ago 2026): desde el chat, la lista de conversaciones y la
+      tarjeta del tablón. Corta mensajes, llamadas y "me interesa", y oculta la tarjeta.
+      Lista de bloqueados con desbloqueo en *Ajustes › Privacidad*.
+- [x] **Denunciar desde cada pieza de contenido** (4.4/4.4b/4.8): tarjeta del tablón, ⋮ del
+      chat y pulsación larga en un mensaje recibido. Llega al operador cifrada a su clave.
+- [x] **El operador puede actuar** (3.13): `nyx-report` descifra en la máquina del operador y
+      `ban` expulsa del tablón **en los dos nodos**. Procedimiento en
+      [MODERACION.md](../infra/nyx-node/MODERACION.md).
+- [x] **Términos aceptados antes de publicar** (4.5b): `TermsScreen` bloquea la primera
+      publicación, con versión (`TERMS_VERSION`) para obligar a aceptar de nuevo si cambian.
+- [x] **Puerta de edad 18+** (4.5): primera pantalla de la app, por encima de todo lo demás;
+      al rechazarla se cierra la app.
+- [x] **Nadie escribe sin interés mutuo** (`Like.canMessage`): un "me interesa" recibido no
+      abre el chat. Es el argumento anti-acoso más fuerte y conviene decirlo en la ficha.
+- [x] **El tablón no admite fotos**: solo avatares dibujados por la app, filtrados (RF-09) para
+      que no se pueda pedir un menor. Reduce la superficie de moderación a texto y dibujo.
+- [x] **Política de privacidad redactada para Nyx** (6.3, 5 oct 2026):
+      [politica-privacidad.html](politica-privacidad.html). Cuenta el tablón público, los
+      "me interesa", las denuncias, la edad 18+, qué ve cada nodo y dónde están los nodos.
+      Falta publicarla (abajo).
 
-- [ ] **Hospedar la política** en una URL pública (p. ej. `krypta.neto.chat/privacidad`) —
-      Play exige URL, no un archivo del repo.
-- [ ] **Formulario de Seguridad de los Datos** coherente con la política (sin recogida, sin
-      terceros, E2EE en tránsito y en el buzón).
-- [ ] **Clasificación de contenido** (cuestionario) y público objetivo.
-- [ ] **Cumplimiento de exportación de cifrado** (la pregunta que hace Play por usar E2EE).
-- [ ] **Formulario del FGS `specialUse` en Play Console** (*Contenido de la app*). Es un
-      trámite **aparte** de lo que ya está en el código: el
-      `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` del manifiesto no lo rellena. Hay que escribir ahí
-      por qué ningún otro tipo de FGS sirve, y **lo revisa una persona**, que puede denegarlo
-      si cree que encaja otro tipo. El texto ya está redactado: se copia del manifiesto y de
-      la §6 de la política. Conviene tener plan B por si lo deniegan.
-      *(Marcar como hecho cuando se envíe — a fecha de 31 jul no consta si se hizo.)*
-- [ ] **Declarar `USE_FULL_SCREEN_INTENT` en Console** (nuevo en la 1.5). **Play lo reclamó al
-      subir la 1.5** ("Debes informarnos si tu app usa permisos de intent de pantalla
-      completa"), así que es bloqueante, no opcional. Está en *Contenido de la app → Permiso de
-      intent de pantalla completa*. Desde Android 14 el permiso solo se concede por defecto a
-      apps cuya función principal son **llamadas o alarmas**. Verificado en el TECNO:
-      `dumpsys package` lo da como `granted=true` sin intervención del usuario.
+## Bloqueantes antes de enviar a revisión
 
-      **Respuestas del formulario** — ¿usa el permiso?: **Sí**. Función principal:
-      **llamadas** (no alarmas, no "otro"). Descripción, lista para pegar:
+### Documentos públicos
+- [ ] **Publicar la política de privacidad en una URL propia** (plan 6.9). Play exige URL, no
+      un archivo del repo. **Ojo**: `nyx.neto.chat` es el registro `A` del nodo primario en
+      nube gris, y no sirve HTTP. Hace falta otro nombre (p. ej. `privacidad.nyx.neto.chat`,
+      o una ruta en otra web) y **no tocar** el registro del nodo.
+- [ ] **Términos de uso + Normas de comunidad públicos** (plan 0.4), en URL propia. Contenido
+      mínimo en la §6 de NYX-POLITICA-CONTENIDO: solo mayores de 18, **prohibición explícita
+      de CSAE**, qué es objetable en el tablón, que las conversaciones son E2EE y el operador
+      no las lee, cómo denunciar, plazos de actuación. Lo exigen dos políticas a la vez (UGC y
+      Child Safety Standards). La `TermsScreen` de la app tiene que enlazar a esta versión.
+- [ ] **Confirmar la dirección de contacto.** La política publica `info@vantix.click`, que era
+      la de Krypta. Si Nyx tiene otra, cambiarla en la §16 antes de publicar.
 
-      > Krypta es una app de mensajería descentralizada con llamadas de voz y vídeo cifradas
-      > de extremo a extremo.
+### Seguridad infantil (obligatoria para apps de citas, haya o no menores)
+- [ ] **Punto de contacto de seguridad infantil** (plan 0.5): correo real y atendido, y quien
+      responde por el procedimiento. Va en las Normas públicas y en Console.
+- [ ] **Procedimiento escrito de actuación ante CSAM**, incluido el reporte a NCMEC de un caso
+      confirmado. MODERACION.md cubre expulsar y conservar la denuncia; falta el paso de
+      reportar. Sin esto, la declaración de Console sería falsa.
+- [ ] **Formulario Child Safety Standards en Play Console** (plan 0.6).
+
+### Formularios de Play Console
+- [ ] **Seguridad de los datos.** **Ya no vale el "no recopilamos nada" de Krypta**: el tablón
+      envía datos a servidores del desarrollador. Borrador, a revisar contra las definiciones
+      de Play en el momento de rellenarlo:
+      - *Recopilados y compartidos con otros usuarios, opcional*: apodo y presentación
+        (información personal / otra información), intereses, avatar dibujado (contenido
+        generado por el usuario), identificador de la app (PeerID → "ID de dispositivo u
+        otros ID"). Finalidad: funcionalidad de la app. Se pueden borrar: sí, retirando la
+        tarjeta; caducan a las 48 h.
+      - *Recopilados, opcional*: denuncias (otros mensajes en la app), que el operador sí
+        puede leer. Finalidad: seguridad y cumplimiento.
+      - *No recopilados*: mensajes, fotos, audio y vídeo de las conversaciones (E2EE, el
+        desarrollador no puede acceder; Play lo excluye de "recopilado").
+      - Cifrado en tránsito: sí (libp2p Noise/TLS en todas las conexiones). Sin terceros,
+        sin anuncios, sin analítica.
+      Tiene que coincidir con la política de privacidad; si cambia una, se cambia la otra.
+- [ ] **Clasificación de contenido** (cuestionario IARC) como app social/de citas con
+      interacción entre usuarios. **Público objetivo: solo 18+.** Declarar la puerta de edad
+      como lo que es, **autodeclaración**, en vez de dejar que lo pregunte el revisor.
+- [ ] **Cumplimiento de exportación de cifrado** (la pregunta por usar E2EE).
+- [ ] **Formulario del FGS `specialUse`** (*Contenido de la app*). Lo revisa una persona.
+      Texto base, del manifiesto: *"Conexión P2P persistente (libp2p) para recibir mensajes
+      E2EE sin servidores de push de terceros"*, más el motivo de que ningún otro tipo encaje
+      (no hay push de terceros; `dataSync` lo mata Android 15 a las 6 h). Plan B por si lo
+      deniegan: entrega solo con la alarma de latido (≤ ~2 min).
+- [ ] **Declarar `USE_FULL_SCREEN_INTENT`**. Uso: **Sí**; función principal: **llamadas**.
+      Descripción lista para pegar:
+
+      > Nyx es una app para conocer gente con mensajería y llamadas de voz y vídeo cifradas de
+      > extremo a extremo.
       >
       > El permiso se usa en un único punto: mostrar la pantalla de llamada entrante cuando el
       > teléfono está bloqueado o con la pantalla apagada. La notificación es de categoría
       > CATEGORY_CALL, usa Notification.CallStyle.forIncomingCall e incluye las acciones de
       > contestar y rechazar, igual que la app de teléfono del sistema.
       >
-      > Krypta no utiliza servicios de notificaciones push de terceros: mantiene su propia
+      > Nyx no utiliza servicios de notificaciones push de terceros: mantiene su propia
       > conexión cifrada para recibir las llamadas. Sin el intent de pantalla completa, una
       > llamada entrante con el móvil bloqueado solo dejaría un aviso discreto en la bandeja y
       > el usuario perdería la llamada.
@@ -93,77 +129,67 @@ tiene que ser creciente).
       > No se usa para ningún otro fin: no hay anuncios, ni promociones, ni avisos que no sean
       > una llamada entrante en curso.
 
-      La declaración es **verificable en el código**: hay un solo `setFullScreenIntent` en todo
-      el proyecto (`KryptaNotifications.notifyIncomingCall`), y solo se dispara con la llamada
-      en `RINGING` (`IncomingNotifier.onCallState`). Si alguna vez se añade un segundo uso, esta
-      declaración deja de ser cierta y hay que rehacerla.
+      Verificable en el código: un solo `setFullScreenIntent` (`NyxNotifications`), disparado
+      solo con la llamada en `RINGING`. Si se añade otro uso, hay que rehacer la declaración.
+      Para un posible vídeo de demostración (móvil bloqueado → entra la llamada), el escenario
+      **sigue sin probarse en vivo** (PRUEBAS-PENDIENTES §12): probarlo antes de grabar.
+      Plan B: quitar el permiso; la llamada sigue sonando y vibrando, pero sin ocupar la pantalla.
+- [ ] **Justificar `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`** (entrega en segundo plano sin push
+      de terceros).
+- [ ] **Prueba cerrada previa**: con una cuenta de desarrollador personal posterior a nov 2023,
+      Play pide 12 testers durante 14 días antes de abrir producción. Son dos semanas de
+      calendario: conviene arrancarla en cuanto haya un AAB. Si Nyx se sube desde la misma
+      cuenta que Krypta, el requisito se aplica igual a la ficha nueva.
 
-      Lo que ayuda a que la aprueben: (a) que la **ficha de la tienda mencione las llamadas**
-      de voz y vídeo — el revisor comprueba que la función principal declarada existe; (b)
-      tener listo un **vídeo de demostración** por si lo piden (móvil bloqueado → entra la
-      llamada → la pantalla se enciende con contestar/rechazar); ojo, ese escenario sigue
-      **sin probarse en vivo** (§12.5 de [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md)):
-      probarlo antes de grabar. Lo revisa una persona, así que puede tardar.
+### Ficha de la tienda
+- [ ] **Sin léxico adulto**, ni en la ficha ni en la app (NYX-POLITICA-CONTENIDO §4): nada de
+      "adultos", "sin censura", "picante" ni sinónimos como reclamo; nada que sugiera
+      encuentros a cambio de algo. Lo que sí: sin identidad real, perfil pseudónimo opcional,
+      **nadie puede escribirte sin interés mutuo**, bloquear y denunciar integrados, cifrado
+      de extremo a extremo, llamadas de voz y vídeo (el revisor del permiso de pantalla
+      completa comprueba que las llamadas existen).
+- [ ] **Decir con precisión qué se modera**: el tablón sí; las conversaciones, no, porque el
+      operador no puede leerlas. Las herramientas del usuario dentro del chat son bloquear y
+      denunciar.
+- [ ] **Assets**: icono 512 (de la luna creciente de la fase 5), gráfico destacado 1024×500,
+      capturas y descripciones. Las capturas del tablón no deben mostrar nada que no pasaría
+      la propia moderación. **El chat no se puede capturar con el gesto del móvil**
+      (`FLAG_SECURE`): usa ⋮ → *Capturar pantalla*, que guarda en *Imágenes › Nyx*. Las demás
+      pantallas se capturan normalmente.
+- [ ] **Monetización revisada contra UGC** (plan 6.5, `docs/MONETIZACION.md`): nada de pagar
+      por visibilidad que premie el spam, ni escasez que empuje a insistir. Si en la primera
+      versión no hay monetización, no hace falta, pero la tarjeta ya tiene un campo de
+      dirección de propinas (`tipAddress`, sin UI todavía), así que conviene decidirlo antes
+      de exponerlo.
 
-      **Plan B si lo deniegan**: quitar el permiso y el `setFullScreenIntent`. La llamada
-      seguiría llegando con notificación, timbre y vibración; se pierde solo que tome la
-      pantalla completa con el móvil bloqueado.
-- [ ] **Justificar `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` en Console** (entrega de mensajes en
-      2.º plano sin push de terceros). La política ya lo explica al usuario; esto es la
-      declaración ante Play.
-- [ ] **Prueba cerrada previa**: si la cuenta de desarrollador es personal y posterior a
-      nov 2023, Play pide 12 testers durante 14 días antes de habilitar producción. Son dos
-      semanas de calendario: conviene arrancarla cuanto antes.
-- [ ] **Assets**: icono 512, gráfico destacado 1024×500, capturas, descripción corta y larga
-      (reciclables de [MANUAL.md](MANUAL.md)).
-      ⚠️ **La captura del chat no se puede hacer con el gesto del móvil**: desde la 1.5 la
-      pantalla de chat lleva `FLAG_SECURE` y el sistema devuelve negro. Usa **⋮ → "Capturar
-      pantalla"** dentro del chat (guarda en `Galería › Krypta`). El resto de pantallas (lista,
-      ajustes, ayuda, llamada) se capturan con el gesto normal.
+## No bloquea Play, pero sí abrir al público
 
-## Producto / política de contenido
-
-- [ ] **Bloquear contacto**. La política de contenido generado por usuarios pide bloqueo o
-      denuncia en apps de comunicación. Hoy solo hay "Eliminar contacto". Juega a favor que
-      `ChatService.onReceived` descarta a quien no es contacto (nadie desconocido puede
-      escribir), y conviene decirlo en la ficha, pero un "Bloquear" explícito evita la
-      discusión con el revisor.
-- [ ] **Textos en `strings.xml`**: hoy todo el UI está hardcodeado en Kotlin y solo en
-      español. No bloquea publicar; bloquea traducir.
-
-## Infraestructura (el riesgo real, no lo mira Play)
-
-- [x] **VPS como nodo primario** (7 ago): **contratado y desplegado** — Vultr São Paulo,
-      `216.128.169.83`, PeerID `12D3KooWBwcbXveKDSf4LrH9DYnwMDAyagkzh2uPYZyWkeoVMuk5`, ya
-      como primera línea de `Libp2pNode.DEFAULT_BOOTSTRAP` por TCP directo (sin Cloudflare).
-      El Mac y el PC Windows siguen en la lista de **respaldo**: el bridge retira y escucha
-      de todos los nodos, así que la caída de cualquiera —incluido el VPS— no corta la
-      entrega. Latencia **p50 = 107 ms** desde La Paz (antes 146–163 ms vía Cloudflare).
-      Runbook y pendientes de la máquina en la sección "Nodo primario en un VPS Linux" de
-      [../infra/node/README.md](../infra/node/README.md).
-- [x] **Copia de `node.key` del VPS fuera de la máquina** (8 ago): en
-      `~/keystores/krypta/krypta-node-saopaulo.key` (permisos `600`, fuera del repo, junto al
-      keystore de Android). **Verificada, no solo copiada**: el SHA-256 coincide con el del
-      VPS y, al deserializarla con `crypto.UnmarshalPrivateKey`, deriva el PeerID real
-      `12D3KooWBwcbXveKDSf4LrH9DYnwMDAyagkzh2uPYZyWkeoVMuk5` — o sea que sirve para resucitar
-      el nodo con la misma identidad. Importaba porque si esa clave se pierde el nodo cambia
-      de PeerID y **los móviles ya instalados dejan de encontrarlo**: habría que publicar otra
-      versión de la app. Para restaurar: copiarla a `/var/lib/krypta/node.key` (dueño
-      `krypta:krypta`, permisos `600`) antes de arrancar el servicio.
-- [ ] **Relay abierto sin límites**: [infra/node/main.go](../infra/node/main.go) usa
-      `EnableRelayService(relayv2.WithInfiniteLimits())` — necesario para que no se cortaran
-      las llamadas (el tope por defecto es 128 KiB / 2 min), pero es ancho de banda gratis
-      para **cualquier** nodo libp2p de internet, no solo para Krypta. Poner topes generosos
-      pero finitos y/o una ACL.
-- [ ] **Depósito en buzón sin restricción de origen**: hay cuota por destinatario (200 msgs /
-      5 MiB / TTL 7 días) pero cualquiera puede depositar a cualquiera → vector de spam.
-- [ ] **Monitorización/alertas** de los nodos (hoy no hay).
+- [x] **Dos nodos en proveedores y continentes distintos** (2 sep 2026): Vultr São Paulo y
+      InterServer Secaucus. `check-nodes.sh` pasa las cinco sondas en los dos (5 oct 2026).
+- [x] **Topes finitos del relay** (desplegados el 21 ago 2026).
+- [x] **`node.key` de los dos nodos respaldados y verificados** (derivan su PeerID real).
+- [ ] **Alerta de tráfico de salida en Vultr** (plan 1.19): relayv2 no tiene tope agregado.
+- [ ] **Respaldo de la clave privada del operador fuera de la máquina.** Si se pierde, no se
+      puede leer ninguna denuncia pasada y cambiarla exige otra versión en Play (la parte
+      pública va compilada en el APK).
+- [ ] **Avisos instalados en la máquina del operador.** A 5 oct 2026 no hay en
+      `~/Library/LaunchAgents` ni el aviso de denuncias (`aviso/instalar.sh`) ni un chequeo
+      programado de `check-nodes.sh` para Nyx; solo está el de Krypta. Sin el primero, una
+      denuncia puede quedarse sin leer, que es justo lo que Play exige que no pase.
+- [ ] **Textos en `strings.xml`**: la UI está escrita directamente en Kotlin y solo en
+      español. No bloquea publicar en Latinoamérica; bloquea traducir.
+- [ ] **No ampliar a EE. UU. desde Console sin más**: allí las leyes de verificación de edad
+      piden la Play Age Signals API (NYX-POLITICA-CONTENIDO §5). Es trabajo de código.
 
 ## Pruebas en vivo que no publicaría sin cerrar
 
-Ver [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md):
+Ver [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md). Casi todas piden el segundo móvil:
 
-- [ ] §2 Verificación anti-MITM real entre dos móviles (la del 23 jul no vale: se comparó
-      contra el propio PeerID).
-- [ ] §3 Reinicio del móvil, cambio de red y persistencia > 6 h.
-- [ ] Failover multinodo (apagar el nodo del Mac y comprobar entrega por `krypta2`).
+- [ ] Plan 1.16 / §13: emparejamiento y mensajes entre dos móviles contra los nodos de Nyx.
+- [ ] Plan 4.11: el producto de punta a punta (publicar, descubrir, "me interesa" en un
+      sentido sin chat, match con chat, bloquear, puerta de edad).
+- [ ] §18: doble ratchet y buzón ciego entre dos móviles, con los dos al día.
+- [ ] §15: llamada con audio en los dos sentidos.
+- [ ] §12: aviso de mensaje con la app cerrada y llamada entrante con el móvil bloqueado.
+- [ ] §16: failover entre nodos (basta un móvil y la Mac; hay que parar el primario un rato).
+- [ ] §2: verificación anti-MITM real entre dos móviles.

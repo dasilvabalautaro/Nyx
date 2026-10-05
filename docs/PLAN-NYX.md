@@ -1658,14 +1658,31 @@ resuelve la decisión. Detalle completo en
       Play, que duplicaban `architecture.md` y `PLAY-STORE.md`, quedan como resumen con
       enlaces para no mantener tres copias. La comparativa con WhatsApp/Signal pasa a ser con
       "la app de citas habitual" y Signal, en términos generales y con salvedad explícita.
-- [ ] 6.7 `docs/PRUEBAS-PENDIENTES.md`: vaciar y re-poblar con las pruebas en vivo de Nyx.
-- [ ] 6.8 `docs/PLAN-senalizacion-descentralizada.md`: nota de cabecera ("escrito para
+- [x] 6.7 `docs/PRUEBAS-PENDIENTES.md`: vaciar y re-poblar con las pruebas en vivo de Nyx.
+      **Hecho el 5 oct 2026.** El archivo viejo se congeló entero en `PRUEBAS-HISTORICO.md`
+      (es el registro de qué se probó y cuándo, también de Krypta). El nuevo es un guion de
+      sesión: preparación, mensajería con ratchet, adjuntos, producto de citas de punta a
+      punta (4.11), llamadas, avisos, failover, pruebas de un solo móvil y DCUtR, más un
+      "Ya verificado en Nyx" por fecha. De paso se cerraron en el TECNO dos pendientes de un
+      solo móvil: el error `likes: … protocol not supported` ya no sale, y `FLAG_SECURE` se
+      pone y se quita al entrar y salir del chat. Los PNG del caso negativo del QR ya no
+      estaban en el Escritorio: el guion trae cómo regenerarlos.
+- [x] 6.8 `docs/PLAN-senalizacion-descentralizada.md`: nota de cabecera ("escrito para
       Krypta, vigente para Nyx salvo IDs de protocolo"); es diseño compartido y vigente,
       no historia.
+      **Hecho el 5 oct 2026**: la nota dice además qué traducir (protocolos, HKDF, paquete,
+      ruta del nodo), que los nodos que nombra son de Krypta, qué de lo que el diseño dejaba
+      para después ya existe, y qué no cubre por ser de Nyx.
 - [x] 6.8b `docs/SYNC-KRYPTA.md` (nuevo, en uso desde la sincronización del 24 sep 2026): commit de Krypta / cómo se aplicó en Nyx
       (portado, no aplica, pendiente). Ver "Relación con Krypta a largo plazo".
 - [ ] 6.9 Publicar la política de privacidad de Nyx en una URL propia (requisito de la
       ficha de Play).
-- [ ] 6.10 Revisión final: en `CLAUDE.md`/docs, las únicas menciones a "Krypta" son las
+- [x] 6.10 Revisión final: en `CLAUDE.md`/docs, las únicas menciones a "Krypta" son las
       deliberadas (proyecto hermano, base común, procedimiento de sync), no rutas ni
       nombres vigentes de este proyecto.
+      **Hecho el 5 oct 2026**: ningún documento vivo usa ya un nombre de Krypta como vigente
+      (paquete, prefs, `.krbk`, clases, `infra/node`, dominios); las dos apariciones en el
+      recuadro de `CLAUDE.md` describen el propio rebrand. Se quedan como texto de Krypta, a
+      propósito y señalizados: `docs/krypta/`, `PRUEBAS-HISTORICO.md` y el plan de
+      señalización. El resto de menciones son el proyecto hermano, la sincronización o la
+      deuda heredada (el README del nodo ya avisa de qué secciones son de Krypta).

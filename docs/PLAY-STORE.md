@@ -132,7 +132,7 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
       Verificable en el código: un solo `setFullScreenIntent` (`NyxNotifications`), disparado
       solo con la llamada en `RINGING`. Si se añade otro uso, hay que rehacer la declaración.
       Para un posible vídeo de demostración (móvil bloqueado → entra la llamada), el escenario
-      **sigue sin probarse en vivo** (PRUEBAS-PENDIENTES §12): probarlo antes de grabar.
+      **sigue sin probarse en vivo** (PRUEBAS-PENDIENTES §5.5): probarlo antes de grabar.
       Plan B: quitar el permiso; la llamada sigue sonando y vibrando, pero sin ocupar la pantalla.
 - [ ] **Justificar `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`** (entrega en segundo plano sin push
       de terceros).
@@ -185,11 +185,10 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
 
 Ver [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md). Casi todas piden el segundo móvil:
 
-- [ ] Plan 1.16 / §13: emparejamiento y mensajes entre dos móviles contra los nodos de Nyx.
-- [ ] Plan 4.11: el producto de punta a punta (publicar, descubrir, "me interesa" en un
-      sentido sin chat, match con chat, bloquear, puerta de edad).
-- [ ] §18: doble ratchet y buzón ciego entre dos móviles, con los dos al día.
-- [ ] §15: llamada con audio en los dos sentidos.
-- [ ] §12: aviso de mensaje con la app cerrada y llamada entrante con el móvil bloqueado.
-- [ ] §16: failover entre nodos (basta un móvil y la Mac; hay que parar el primario un rato).
-- [ ] §2: verificación anti-MITM real entre dos móviles.
+- [ ] §1 (plan 1.16): mensajería entre dos móviles con el doble ratchet y el buzón ciego.
+- [ ] §3 (plan 4.11): el producto de punta a punta (publicar, descubrir, "me interesa" en un
+      sentido sin chat, match con chat, bloquear, denunciar, puerta de edad).
+- [ ] §4: llamadas, empezando por el audio en los dos sentidos.
+- [ ] §5: aviso de mensaje con la app cerrada y llamada entrante con el móvil bloqueado.
+- [ ] §6: failover entre nodos (basta un móvil y la Mac; hay que parar el primario un rato).
+- [ ] §7.1: los casos negativos de la verificación anti-MITM (el positivo ya pasó el 23 ago).

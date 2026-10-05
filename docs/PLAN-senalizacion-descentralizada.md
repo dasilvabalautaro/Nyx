@@ -1,5 +1,22 @@
 # Plan: Capa de Señalización Descentralizada de Krypta (v1 Android nativo / Kotlin)
 
+> **Nota de cabecera para Nyx (5 oct 2026, plan 6.8).** Este documento se escribió para
+> **Krypta** y se conserva **tal cual**, sin rebrandear: es el diseño original de la capa de
+> señalización que Nyx heredó con el fork, y **sigue vigente** como explicación del porqué
+> (rendezvous por pares, DHT, relay, buzón, wake). Al leerlo, traduce:
+>
+> - Protocolos `/krypta/*` → **`/nyx/*`**; separadores HKDF `krypta-*` → **`nyx-*`**; paquete
+>   `chat.neto.krypta` → **`chat.neto.nyx`**; `infra/node` → **`infra/nyx-node`**.
+> - **Infraestructura**: los nodos que nombra (Mac Catalina por Cloudflare Tunnel, PC Windows,
+>   VPS `216.128.169.83`) son **de Krypta**. Nyx tiene los suyos (São Paulo y Secaucus, por TCP
+>   directo), en `CLAUDE.md`.
+> - Lo que el diseño dejaba para después y **ya existe** en Nyx: secreto hacia adelante (doble
+>   ratchet), buzón ciego por etiquetas semanales, relleno por tramos, relay con topes finitos,
+>   filtro de conexiones entrantes y segundo nodo.
+> - Lo que **no** contempla porque es de Nyx: tablón, "me interesa", denuncias. Para eso y para
+>   el estado actual, [architecture.md](architecture.md); para el producto,
+>   [PLAN-NYX.md](PLAN-NYX.md).
+
 > **Nota de revisión (25 jun 2026).** Este plan se redactó originalmente para un cliente
 > **React Native + TypeScript** (paquetes TS, DI con inversify, bridge TurboModule, tests
 > Jest). El entorno cambió: ahora Krypta es una **app Android nativa en Kotlin con Jetpack

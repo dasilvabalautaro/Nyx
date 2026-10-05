@@ -510,8 +510,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > plazo" section; the two repos share history. **Note for ports**: code hunks take the
 > `Krypta`→`Nyx` substitution. Doc hunks no longer apply blindly: since 5 Oct 2026 this file's
 > body, `architecture.md`, `PLAY-STORE.md`, `MANUAL.md` and the privacy policy are Nyx's own
-> text, so port their *content* by hand; the docs still listed as Krypta text at the end of
-> this file (PRUEBAS, signaling plan) can still take the **un-rebranded** patch.
+> text, so port their *content* by hand. What is still literally Krypta's text — `docs/krypta/`,
+> `PRUEBAS-HISTORICO.md` and the signaling plan (which carries a header note) — can take the
+> **un-rebranded** patch.
 >
 > **Release signing** uses Nyx's own keystore (`~/keys/keys_apk/nyx.jks` via the git-ignored
 > `keystore.properties`) — never Krypta's, which would tie both products to one Play App
@@ -775,15 +776,19 @@ the current state and are edited in place.
   ([docs/politica-privacidad.html](docs/politica-privacidad.html)) and the Play data-safety form
   must say the same thing — change one, change the other.
 - **Krypta sync:** every upstream fix triaged goes in [docs/SYNC-KRYPTA.md](docs/SYNC-KRYPTA.md).
-- **Live-test tracking:** what is implemented and unit/probe-tested but not yet confirmed with
-  two real phones goes in [docs/PRUEBAS-PENDIENTES.md](docs/PRUEBAS-PENDIENTES.md), with exact
-  steps and expected result; move items to its "ya verificado" section once confirmed.
+- **Live-test tracking:** what is implemented and unit/probe-tested but not yet confirmed on
+  real phones goes in [docs/PRUEBAS-PENDIENTES.md](docs/PRUEBAS-PENDIENTES.md), written as a
+  session script with exact steps and expected result; move items to its "Ya verificado en
+  Nyx" list, by date, once confirmed. `PRUEBAS-PENDIENTES §N` references dated before
+  5 Oct 2026 point to the old numbering, frozen in `docs/PRUEBAS-HISTORICO.md`.
 - **Deploy routine:** keep the author's phone on the latest build (`:app:installDebug`) and
   refresh `~/Desktop/nyx-arm64-debug.apk` (`:app:assembleDebug -PslimAbi`, copy
   `app-arm64-v8a-debug.apk`) after any code change, so the author can share it. That APK is
   debug-signed **on purpose**: same signature as the author's build, so it installs over it
   without uninstalling (which would wipe the identity).
-- **Still Krypta text** (plan 6.7–6.8):
-  [docs/PRUEBAS-PENDIENTES.md](docs/PRUEBAS-PENDIENTES.md) (partly) and
+- **Kept as Krypta text on purpose** (plan 6.10, 5 Oct 2026): [docs/krypta/](docs/krypta/)
+  (inherited design + the archived Krypta narrative of this file),
+  [docs/PRUEBAS-HISTORICO.md](docs/PRUEBAS-HISTORICO.md) (frozen test log) and
   [docs/PLAN-senalizacion-descentralizada.md](docs/PLAN-senalizacion-descentralizada.md) (design
-  still valid for Nyx except protocol IDs).
+  still valid for Nyx; its header note says what to translate). Every other mention of Krypta in
+  the docs is deliberate: the sibling project, the sync procedure, inherited debt.

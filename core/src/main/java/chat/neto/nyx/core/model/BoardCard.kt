@@ -11,8 +11,18 @@ package chat.neto.nyx.core.model
  *
  * De ahí la regla que gobierna este archivo: **aquí no entra nada que no deba ser público**.
  * Ni el PeerID (lo fija el nodo desde la identidad del stream, y ponerlo aquí sólo daría un
- * segundo valor que puede mentir), ni nada derivado de conversaciones, ni la dirección de
- * propinas de nadie más que su dueño.
+ * segundo valor que puede mentir), ni nada derivado de conversaciones, ni una forma de pago.
+ *
+ * # El hueco de la propina: existe en el formato, no en el modelo
+ *
+ * El formato `P1` reservó una línea para una dirección de propina, y la monetización del 5 oct
+ * 2026 la **descartó** (`docs/MONETIZACION.md`): en una app de citas, una dirección de pago en un
+ * perfil público se lee como citas compensadas, que Play prohíbe, y le pone fácil la estafa
+ * romántica a quien la busque. Por eso el campo **no existe en esta clase**: ni la app puede
+ * publicarlo ni una pantalla puede mostrarlo, porque no hay dato que pasar. La línea se queda en
+ * el formato solo para no romper las tarjetas ya publicadas: [encode] la escribe siempre vacía y
+ * [decode] la consume y la tira, rellene lo que rellene el emisor (que puede no ser nuestro
+ * cliente).
  *
  * # Por qué no es JSON
  *
@@ -27,7 +37,7 @@ package chat.neto.nyx.core.model
  * El formato sigue el idioma de `MessageEnvelope`: cabecera por líneas y cuerpo binario detrás.
  *
  *     "P1\n" <apodo> "\n" <edadMin> "\n" <edadMax> "\n" <intereses con TAB> "\n"
- *            <dirPropinas> "\n" <bytesBio> "\n" <bytesAvatar> "\n" ++ <bio> ++ <avatar>
+ *            <reservado, siempre vacío> "\n" <bytesBio> "\n" <bytesAvatar> "\n" ++ <bio> ++ <avatar>
  *
  * Bio y avatar van **con longitud declarada** y al final porque son los dos campos que pueden
  * contener cualquier byte: una bio con un salto de línea rompería un formato posicional, y
@@ -39,14 +49,13 @@ data class BoardCard(
     val ageMax: Int,
     val interests: List<String> = emptyList(),
     val bio: String = "",
-    val tipAddress: String = "",
     val avatar: ByteArray = ByteArray(0),
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BoardCard) return false
         return nickname == other.nickname && ageMin == other.ageMin && ageMax == other.ageMax &&
-            interests == other.interests && bio == other.bio && tipAddress == other.tipAddress &&
+            interests == other.interests && bio == other.bio &&
             avatar.contentEquals(other.avatar)
     }
 
@@ -56,7 +65,6 @@ data class BoardCard(
         r = 31 * r + ageMax
         r = 31 * r + interests.hashCode()
         r = 31 * r + bio.hashCode()
-        r = 31 * r + tipAddress.hashCode()
         r = 31 * r + avatar.contentHashCode()
         return r
     }
@@ -82,7 +90,7 @@ data class BoardCard(
                 append(card.ageMin).append(NL)
                 append(card.ageMax).append(NL)
                 append(card.interests.joinToString(TAB.toString()) { oneLine(it) }).append(NL)
-                append(oneLine(card.tipAddress)).append(NL)
+                append(NL) // hueco de la propina descartada: siempre vacío (ver arriba)
                 append(bio.size).append(NL)
                 append(card.avatar.size).append(NL)
             }.toByteArray(Charsets.UTF_8)
@@ -111,7 +119,8 @@ data class BoardCard(
             val ageMax = line()?.toIntOrNull() ?: return null
             val interests = (line() ?: return null)
                 .split(TAB).map { it.trim() }.filter { it.isNotEmpty() }
-            val tipAddress = line() ?: return null
+            // Hueco de la propina descartada: se consume para no desplazar los campos y se tira.
+            line() ?: return null
             val bioLen = line()?.toIntOrNull() ?: return null
             val avatarLen = line()?.toIntOrNull() ?: return null
 
@@ -122,7 +131,7 @@ data class BoardCard(
 
             val bio = String(raw, offset, bioLen, Charsets.UTF_8)
             val avatar = raw.copyOfRange(offset + bioLen, offset + bioLen + avatarLen)
-            return BoardCard(nickname, ageMin, ageMax, interests, bio, tipAddress, avatar)
+            return BoardCard(nickname, ageMin, ageMax, interests, bio, avatar)
         }
 
         private fun oneLine(s: String) = s.replace("\n", " ").replace("\r", " ").replace("\t", " ")

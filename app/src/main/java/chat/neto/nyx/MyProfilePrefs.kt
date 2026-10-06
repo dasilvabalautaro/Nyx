@@ -41,7 +41,6 @@ object MyProfilePrefs {
     const val MAX_BIO_CHARS = 250
     const val MAX_INTERESTS = 5
     const val MAX_INTEREST_CHARS = 24
-    const val MAX_TIP_ADDRESS_CHARS = 128
 
     /** Nyx es 18+ (ver docs/NYX-POLITICA-CONTENIDO.md): la franja no puede empezar por debajo. */
     const val MIN_AGE = 18
@@ -55,7 +54,11 @@ object MyProfilePrefs {
     private const val KEY_AGE_MAX = "profile_age_max"
     private const val KEY_INTERESTS = "profile_interests"
     private const val KEY_BIO = "profile_bio"
-    private const val KEY_TIP_ADDRESS = "profile_tip_address"
+    /**
+     * Clave de la dirección de propina, descartada el 5 oct 2026 (`docs/MONETIZACION.md`). Solo
+     * queda para borrar lo que una build anterior pudiera haber guardado.
+     */
+    private const val KEY_LEGACY_TIP_ADDRESS = "profile_tip_address"
     private const val KEY_HAS_AVATAR = "profile_has_avatar"
 
     /** Separador de intereses. Los intereses se sanean quitando saltos, así que no puede chocar. */
@@ -77,13 +80,13 @@ object MyProfilePrefs {
         if (initialized) return
         initialized = true
         val p = settings(context)
+        if (p.contains(KEY_LEGACY_TIP_ADDRESS)) p.edit().remove(KEY_LEGACY_TIP_ADDRESS).apply()
         _profile.value = MyProfile(
             nickname = p.getString(KEY_NICKNAME, "").orEmpty(),
             ageMin = p.getInt(KEY_AGE_MIN, MIN_AGE),
             ageMax = p.getInt(KEY_AGE_MAX, MAX_AGE),
             interests = readInterests(p.getString(KEY_INTERESTS, null)),
             bio = p.getString(KEY_BIO, "").orEmpty(),
-            tipAddress = p.getString(KEY_TIP_ADDRESS, "").orEmpty(),
             hasAvatar = p.getBoolean(KEY_HAS_AVATAR, false),
         ).let(::sanitize) // tolera prefs escritas por una versión con otros topes
     }
@@ -91,8 +94,6 @@ object MyProfilePrefs {
     fun setNickname(context: Context, value: String) = update(context) { it.copy(nickname = value) }
 
     fun setBio(context: Context, value: String) = update(context) { it.copy(bio = value) }
-
-    fun setTipAddress(context: Context, value: String) = update(context) { it.copy(tipAddress = value) }
 
     fun setInterests(context: Context, value: List<String>) = update(context) { it.copy(interests = value) }
 
@@ -141,7 +142,7 @@ object MyProfilePrefs {
         avatarFile(context).delete()
         settings(context).edit()
             .remove(KEY_NICKNAME).remove(KEY_AGE_MIN).remove(KEY_AGE_MAX)
-            .remove(KEY_INTERESTS).remove(KEY_BIO).remove(KEY_TIP_ADDRESS)
+            .remove(KEY_INTERESTS).remove(KEY_BIO).remove(KEY_LEGACY_TIP_ADDRESS)
             .remove(KEY_HAS_AVATAR)
             .apply()
         _profile.value = MyProfile()
@@ -164,7 +165,6 @@ object MyProfilePrefs {
             .putInt(KEY_AGE_MAX, next.ageMax)
             .putString(KEY_INTERESTS, next.interests.joinToString(INTEREST_SEPARATOR))
             .putString(KEY_BIO, next.bio)
-            .putString(KEY_TIP_ADDRESS, next.tipAddress)
             .apply()
         _profile.value = next
     }
@@ -183,7 +183,6 @@ object MyProfilePrefs {
             ageMax = max,
             interests = sanitizeInterests(p.interests),
             bio = sanitizeBio(p.bio),
-            tipAddress = sanitizeTipAddress(p.tipAddress),
         )
     }
 
@@ -194,9 +193,6 @@ object MyProfilePrefs {
     /** La bio sí admite saltos (es un párrafo), pero no una ristra de líneas en blanco. */
     fun sanitizeBio(value: String): String =
         value.replace(Regex("\n{3,}"), "\n\n").trim().take(MAX_BIO_CHARS)
-
-    fun sanitizeTipAddress(value: String): String =
-        value.replace(Regex("\\s+"), "").take(MAX_TIP_ADDRESS_CHARS)
 
     /** Sin vacíos, sin duplicados (ignorando mayúsculas), una línea cada uno y con tope. */
     fun sanitizeInterests(values: List<String>): List<String> =
@@ -230,6 +226,5 @@ data class MyProfile(
     val ageMax: Int = MyProfilePrefs.MAX_AGE,
     val interests: List<String> = emptyList(),
     val bio: String = "",
-    val tipAddress: String = "",
     val hasAvatar: Boolean = false,
 )

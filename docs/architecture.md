@@ -170,7 +170,8 @@ nodo y DCUtR hacen la travesía de NAT.
 ### Tablón (`BoardService` + nodo `board.go`)
 - **Formato** `BoardCard` (`:core`): binario propio `P1`, no JSON (el avatar ≤58 KiB crecería
   un 35 % en base64 y `org.json` es un stub en tests JVM). Campos: apodo, edad mín./máx.,
-  intereses, bio, `tipAddress` (sin UI todavía) y avatar. El PeerID **no** va dentro: lo fija
+  intereses, bio y avatar, más una línea reservada **siempre vacía** (la propina descartada,
+  ver [MONETIZACION.md](MONETIZACION.md): se escribe vacía y se tira al leer). El PeerID **no** va dentro: lo fija
   el nodo desde la identidad del stream, así que nadie publica en nombre de otro y `delete`
   solo puede borrar la propia. El apodo se sanea al serializar y el lector recorta a los topes
   (la tarjeta puede venir de un cliente que no es el nuestro).
@@ -318,7 +319,7 @@ Herramientas: `cmd/nyx-report` (moderación sobre todas las cajas) y `cmd/peerid
 
 ## Pruebas
 
-- **JVM** (`./gradlew testDebugUnitTest`): 406 tests a 5 oct 2026. Cubren `ChatService`
+- **JVM** (`./gradlew testDebugUnitTest`): 407 tests a 6 oct 2026. Cubren `ChatService`
   (entrega, ack, bloqueo, reintento, borrado), `CallService` (dos extremos en memoria),
   `LikeService`, `ReportService`, ratchet (propiedades y concurrencia), migraciones, avatar
   (incluido un golden generado con el gemelo Python) y los contenidos de la Ayuda.

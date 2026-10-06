@@ -1580,11 +1580,18 @@ resuelve la decisión. Detalle completo en
       con vello facial, ninguna más — que es la comprobación de que no hubo deriva) y
       `identidades-casi-iguales.png`. Verificado en el TECNO: perilla y bigote se dibujan como
       dicen, y el desplegable se contrae al dibujar.
-- [ ] 4.18 **Cerrar `tipAddress` del todo** (de la decisión de monetización del 5 oct 2026):
+- [x] 4.18 **Cerrar `tipAddress` del todo** (de la decisión de monetización del 5 oct 2026):
       el lector de tarjetas debe **ignorar** el campo de una tarjeta ajena (otro cliente puede
       rellenarlo) y la app no debe publicarlo nunca. Se queda en el formato `P1` para no
-      romper tarjetas ya publicadas. Hoy no hay riesgo inmediato: ninguna pantalla lo muestra
-      ni deja rellenarlo.
+      romper tarjetas ya publicadas.
+      **Hecho el 6 oct 2026**: el campo sale del modelo (`BoardCard`) y del perfil
+      (`MyProfilePrefs`, `ProfileViewModel`), así que no hay dato que publicar ni que pintar;
+      `encode` escribe la línea vacía y `decode` la consume y la tira. Se eligió quitarlo del
+      modelo y no filtrarlo, porque un filtro se puede olvidar y un campo que no existe no.
+      Dos tests nuevos en `BoardCardTest` (hueco vacío al publicar; propina ajena leída y
+      tirada), el primero falsificado a mano. La clave `profile_tip_address` que pudiera
+      quedar de una build anterior se borra al cargar el perfil. 407 tests JVM en verde;
+      verificado en el TECNO que el editor de perfil abre con el perfil guardado intacto.
 
 ### 5. Identidad visual
 - [x] 5.1 Nueva paleta — hecha el 2 sep 2026, y **no eligiendo 60 valores a ojo**: se parte

@@ -74,7 +74,6 @@ class ProfileViewModel @Inject constructor(
 
     fun setNickname(value: String) = MyProfilePrefs.setNickname(context, value)
     fun setBio(value: String) = MyProfilePrefs.setBio(context, value)
-    fun setTipAddress(value: String) = MyProfilePrefs.setTipAddress(context, value)
     fun setInterests(values: List<String>) = MyProfilePrefs.setInterests(context, values)
     fun setAgeRange(min: Int, max: Int) = MyProfilePrefs.setAgeRange(context, min, max)
 
@@ -145,7 +144,6 @@ class ProfileViewModel @Inject constructor(
                 ageMax = p.ageMax,
                 interests = p.interests,
                 bio = p.bio,
-                tipAddress = p.tipAddress,
                 avatar = _avatar.value ?: ByteArray(0),
             )
             _message.value = runCatching { board.publish(DiscoveryViewModel.DEFAULT_CATEGORY, card) }.fold(

@@ -62,11 +62,6 @@ class MyProfilePrefsTest {
     }
 
     @Test
-    fun `la direccion de propina pierde los espacios`() {
-        assertEquals("bc1qabc", MyProfilePrefs.sanitizeTipAddress(" bc1q abc\n"))
-    }
-
-    @Test
     fun `sanitize aplica todo a la vez y es idempotente`() {
         val sucio = MyProfile(
             nickname = "  Ana\nM  ",
@@ -74,7 +69,6 @@ class MyProfilePrefsTest {
             ageMax = 20,
             interests = listOf("cine", "CINE", " "),
             bio = "hola\n\n\n\nadiós",
-            tipAddress = "bc1 q",
         )
         val limpio = MyProfilePrefs.sanitize(sucio)
 
@@ -83,7 +77,6 @@ class MyProfilePrefsTest {
         assertEquals(90, limpio.ageMax)
         assertEquals(listOf("cine"), limpio.interests)
         assertEquals("hola\n\nadiós", limpio.bio)
-        assertEquals("bc1q", limpio.tipAddress)
         assertEquals("volver a sanear no debe cambiar nada", limpio, MyProfilePrefs.sanitize(limpio))
     }
 }

@@ -610,7 +610,7 @@ Use the Gradle wrapper (`./gradlew`).
   and is unaffected. Fixing it means a `flatDir` repo + Maven coordinates, rippling into
   `settings.gradle.kts` and `build-aar.sh` — left alone, nothing real needs it.
 - Install on the device: `./gradlew :app:installDebug` (keeps app data).
-- All JVM unit tests: `./gradlew testDebugUnitTest` (406 tests as of 5 Oct 2026).
+- All JVM unit tests: `./gradlew testDebugUnitTest` (407 tests as of 6 Oct 2026).
 - One module / one class:
   `./gradlew :p2p-signaling:testDebugUnitTest --tests "chat.neto.nyx.p2p.RendezvousServiceTest"`
 - Migration tests on device: `./gradlew :data:connectedDebugAndroidTest` — **safe**: a library

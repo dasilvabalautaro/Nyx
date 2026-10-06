@@ -20,7 +20,6 @@ class BoardCardTest {
         ageMax = 34,
         interests = listOf("senderismo", "cine"),
         bio = "Me gusta el mar",
-        tipAddress = "bc1qejemplo",
         avatar = ByteArray(120) { (it % 251).toByte() },
     )
 
@@ -74,6 +73,37 @@ class BoardCardTest {
     fun `un interes con tabulador no inventa intereses nuevos`() {
         val sucio = completa.copy(interests = listOf("cine\tteatro", "mar"))
         assertEquals(listOf("cine teatro", "mar"), BoardCard.decode(BoardCard.encode(sucio))?.interests)
+    }
+
+    // --- El hueco de la propina descartada (docs/MONETIZACION.md) ------------------------
+
+    /**
+     * Lo que publicamos lleva el hueco **siempre vacío**: la sexta línea de la cabecera. Si este
+     * test falla es que alguien ha vuelto a meter un dato de pago en una tarjeta pública.
+     */
+    @Test
+    fun `lo que se publica lleva el hueco de la propina vacio`() {
+        val lineas = String(BoardCard.encode(completa), Charsets.UTF_8).split('\n')
+        assertEquals("P1", lineas[0])
+        assertEquals("", lineas[5])
+    }
+
+    /**
+     * Una tarjeta de **otro cliente** que sí rellena el hueco se sigue leyendo —descartarla
+     * entera castigaría al resto de su perfil— pero la dirección no llega a ningún sitio: no
+     * hay campo donde guardarla, y si la volviéramos a serializar saldría vacía.
+     */
+    @Test
+    fun `una propina ajena se lee y se tira`() {
+        val ajena = "P1\nAna\n28\n34\ncine\nbc1qpagame\n0\n0\n".toByteArray()
+        val leida = BoardCard.decode(ajena)!!
+
+        assertEquals("Ana", leida.nickname)
+        assertEquals(listOf("cine"), leida.interests)
+        assertTrue(
+            "la dirección ajena sobrevivió a la lectura",
+            "bc1qpagame" !in String(BoardCard.encode(leida), Charsets.UTF_8),
+        )
     }
 
     // --- Entradas hostiles ---------------------------------------------------------------

@@ -158,7 +158,7 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
 - [x] **Monetización revisada contra UGC** (5 oct 2026, [MONETIZACION.md](MONETIZACION.md)):
       la primera versión sale **sin monetización**, así que no hay perfil de pagos, ni Billing,
       ni nada que declarar en la seguridad de los datos. La propina `tipAddress` queda
-      descartada (riesgo de citas compensadas); cerrarla en el lector es la tarea 4.18.
+      descartada (riesgo de citas compensadas) y cerrada en el código el 6 oct 2026 (plan 4.18).
 
 ## No bloquea Play, pero sí abrir al público
 

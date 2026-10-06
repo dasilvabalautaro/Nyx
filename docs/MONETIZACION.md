@@ -69,11 +69,13 @@ política de pagos. El problema es dónde está:
   y acabar pidiéndole dinero. Un campo pensado para pedir dinero, en el sitio donde se conoce
   a desconocidos, se lo pone fácil al estafador.
 
-**Estado del campo**: existe en el formato de la tarjeta (`BoardCard.tipAddress`, formato
-`P1`) y en `MyProfilePrefs`, pero **no hay ninguna pantalla que lo muestre ni que deje
-rellenarlo**. Hay que cerrarlo del todo (tarea en el plan): que el lector **ignore** lo que
-traiga una tarjeta ajena, porque otro cliente podría rellenarlo, y que la app no lo publique
-nunca. Se deja en el formato para no romper la compatibilidad de las tarjetas ya publicadas.
+**Estado del campo: cerrado el 6 oct 2026** (plan 4.18). Ya no existe en el modelo
+(`BoardCard`) ni en el perfil (`MyProfilePrefs`), así que la app no tiene forma de publicarlo
+ni de mostrarlo. Su línea se queda en el formato `P1` para no romper las tarjetas ya
+publicadas: al escribir va siempre vacía y al leer se consume y se tira, rellene lo que rellene
+otro cliente. Dos tests de `BoardCardTest` lo fijan (falsificado a mano: escribir algo en el
+hueco hace fallar el primero). Una build anterior pudo guardar la clave
+`profile_tip_address`; se borra al cargar el perfil.
 
 ## Qué hará falta para "Apoya a Nyx"
 

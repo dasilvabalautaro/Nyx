@@ -118,6 +118,43 @@ agresivos (Transsion/TECNO, Xiaomi) suspenden la red con la pantalla apagada. Pa
 que un móvil concreto llega al nodo, lo fiable es abrir la app en ese móvil y mirar si aparece
 su conexión.
 
+### "No responde": ¿la caja o el camino?
+
+**Antes de reiniciar nada, comprobar desde otro sitio.** El 6 oct 2026 São Paulo dejó de
+contestar desde la Mac (ni ping, ni 22, ni 4001; `check-nodes.sh` en rojo) y se reinició desde
+el panel de Vultr. No hacía falta: la caja llevaba arriba desde el 7 sep sin un fallo, con la
+red IPv4 bien configurada y recibiendo tráfico de todo internet. Lo roto era **el camino desde
+la Mac**: su salida es Starlink (AS14593) → Cirion → Cirion Brasil (último salto que responde,
+`200.189.213.6`, AS11415) → y ahí se perdía antes de entrar en Vultr. Un problema de rutas
+entre operadores, ni de la caja ni nuestro. La app siguió funcionando por Secaucus, que es para
+lo que está.
+
+Orden para distinguirlo, de lo más barato a lo más caro:
+
+```bash
+# 1. ¿Responde desde la OTRA caja? Si sí, la caja está bien y el problema es el camino.
+ssh root@nyx2.neto.chat 'for p in 22 4001; do timeout 6 bash -c "</dev/tcp/216.238.104.36/$p" \
+  && echo "$p abierto" || echo "$p cerrado"; done'
+
+# 2. ¿Responde por IPv6? Va por otra ruta. Comprobar ANTES que la huella es la de siempre
+#    (ssh-keygen -F nyx.neto.chat -l) y no aceptar una nueva a ciegas.
+ssh-keyscan -6 2001:19f0:b800:1e52:5400:06ff:fe8e:cc23 > /tmp/sp6 && ssh-keygen -lf /tmp/sp6
+ssh -o UserKnownHostsFile=/tmp/sp6 root@2001:19f0:b800:1e52:5400:06ff:fe8e:cc23
+
+# 3. Dentro: ¿cuánto lleva arriba y le llega tráfico IPv4 de fuera?
+uptime; journalctl --list-boots | tail -2
+journalctl -k --since '-10min' | grep -c 'UFW BLOCK'   # escáneres de internet: >0 = entra IPv4
+
+# 4. Desde la Mac: ¿dónde muere el camino y de quién es ese salto?
+traceroute -n -w 2 -q 1 216.238.104.36
+whois <último salto que responde>
+```
+
+Si la caja está bien y es el camino: **no reiniciar**, esperar (suelen ser transitorios) y, si
+dura, abrir ticket a Vultr con el traceroute. Corolario para la monitorización: un
+`check-nodes.sh` que corra **solo** desde la Mac no sabe distinguir las dos cosas; programado,
+debería poder confirmarse desde la otra caja antes de dar la alarma por "nodo caído".
+
 ## Comprobar el nodo desde la Mac (sondas)
 
 Sin tocar el servidor. Estas cuatro son las que se usaron para validarlo antes de promoverlo a

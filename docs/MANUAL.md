@@ -107,8 +107,10 @@ existe, y el tablón es público. Por defecto tu rostro se genera a partir de tu
 que es solo tuyo y no tienes que hacer nada. Si prefieres otro, abre **Elegir rasgos**, elige
 **uno por rasgo** (peinado, color de pelo, piel, ojos, nariz, cejas, barba, gafas, ropa, fondo…)
 y pulsa **Dibujar**. Tocar otro rasgo del mismo tipo lo cambia, y lo que llevas elegido aparece
-arriba con una ✕ para quitarlo. Lo que no elijas se dibuja con un aspecto estándar, no el de tu
-rostro propio.
+arriba con una ✕ para quitarlo. Lo que no elijas se queda como en tu rostro propio: si solo
+eliges unas gafas, el resto de la cara no cambia. Lo elegido se recuerda, así que al volver
+puedes añadir o quitar rasgos sin empezar de cero; **El mío** vuelve al rostro propio sin
+nada añadido.
 
 > Un rostro dibujado **no sirve para saber quién es alguien**: cualquiera puede describir la
 > misma cara. Para eso está la verificación de identidad ([§6.3](#63-verificar-la-identidad)).

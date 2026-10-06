@@ -172,6 +172,78 @@ class AvatarVocabularyTest {
         assertEquals("narrow", a.eyeShape)
     }
 
+    // --- compose: lo no elegido se queda como en el rostro propio --------------------------
+
+    /** Rostros derivados de varios PeerID: bases distintas entre sí y de los valores de fábrica. */
+    private val bases = listOf(
+        "12D3KooWAyAVyXAdPnj4NScf2PU4iV45j1skg1B2u9gswUpfziY3",
+        "12D3KooWBCxhFMH5HjSWArXNXkhbWkD2JXkv1U1L4pVGgJWGYBpk",
+        "12D3KooWprueba-uno",
+        "12D3KooWprueba-dos",
+    ).map { AvatarIdentity.attributesFor(it) }
+
+    @Test
+    fun `sin nada elegido el rostro es el propio`() {
+        bases.forEach { assertEquals(it, AvatarVocabulary.compose(it, emptyList())) }
+    }
+
+    /** Cada grupo escribe lo que luego lee, y no toca ningún otro grupo. */
+    @Test
+    fun `cada grupo escribe y lee su atributo sin tocar los demas`() {
+        bases.forEach { base ->
+            AvatarVocabulary.groups.forEach { g ->
+                g.options.forEach { o ->
+                    val v = g.read(parse(o.term))
+                    val escrito = g.write(base, v)
+                    assertEquals("«${g.title}» no lee lo que escribe ($v)", v, g.read(escrito))
+                    AvatarVocabulary.groups.filter { it !== g }.forEach { otro ->
+                        assertEquals("escribir «${g.title}» cambia «${otro.title}»", otro.read(base), otro.read(escrito))
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * El caso por el que existe [AvatarVocabulary.compose]: elegir sólo «Gafas» no puede cambiar
+     * el pelo. Antes el dibujo partía de los valores de fábrica y sí lo cambiaba.
+     */
+    @Test
+    fun `elegir una opcion cambia solo su grupo y el resto queda como el propio`() {
+        bases.forEach { base ->
+            AvatarVocabulary.groups.forEach { g ->
+                g.options.forEach { o ->
+                    val r = AvatarVocabulary.compose(base, listOf(o))
+                    assertEquals("«${o.label}» no se aplica", g.read(parse(o.term)), g.read(r))
+                    AvatarVocabulary.groups.filter { it !== g }.forEach { otro ->
+                        assertEquals(
+                            "elegir «${o.label}» cambia «${otro.title}» del rostro propio",
+                            otro.read(base),
+                            otro.read(r),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `sobre el rostro propio cualquier pareja se aplica entera`() {
+        val base = bases.first()
+        val grupos = AvatarVocabulary.groups
+        val fallos = mutableListOf<String>()
+        for (i in grupos.indices) for (j in grupos.indices) {
+            if (i == j) continue
+            for (a in grupos[i].options) for (b in grupos[j].options) {
+                val r = AvatarVocabulary.compose(base, listOf(a, b))
+                if (grupos[i].read(r) != grupos[i].read(parse(a.term)) ||
+                    grupos[j].read(r) != grupos[j].read(parse(b.term))
+                ) fallos += "«${a.label}» + «${b.label}»"
+            }
+        }
+        assertTrue("parejas que pierden un rasgo sobre el rostro propio: ${fallos.take(10)}", fallos.isEmpty())
+    }
+
     // --- Forma de la tabla ----------------------------------------------------------------
 
     /**
@@ -186,6 +258,24 @@ class AvatarVocabularyTest {
             assertTrue("grupo vacío: ${g.title}", g.options.isNotEmpty())
             assertEquals("etiquetas repetidas en ${g.title}", g.options.size, g.options.map { it.label }.distinct().size)
         }
+    }
+
+    /**
+     * Lo elegido se guarda como términos y se recupera con [AvatarVocabulary.optionFor], así que
+     * un término no puede repetirse en dos grupos: al volver a la pantalla se marcaría el grupo
+     * equivocado.
+     */
+    @Test
+    fun `los terminos son unicos y se recuperan con su grupo`() {
+        val terminos = AvatarVocabulary.allOptions.map { it.term }
+        assertEquals("términos repetidos en la tabla", terminos.size, terminos.distinct().size)
+        AvatarVocabulary.groups.forEach { g ->
+            g.options.forEach { o ->
+                assertEquals(o, AvatarVocabulary.optionFor(o.term))
+                assertEquals(g.title, AvatarVocabulary.groupOf(o)?.title)
+            }
+        }
+        assertEquals(null, AvatarVocabulary.optionFor("un término que ya no existe"))
     }
 
     /** Lo que se compone tiene que pasar el filtro de sólo adultos: si no, «Dibujar» fallaría. */

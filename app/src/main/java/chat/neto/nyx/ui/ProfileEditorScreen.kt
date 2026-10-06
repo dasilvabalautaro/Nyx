@@ -84,9 +84,13 @@ fun ProfileEditorScreen(
 
     var showTerms by remember { mutableStateOf(false) }
     // Un rasgo elegido por grupo, con el título del grupo como clave: elegir otro del mismo
-    // grupo lo sustituye. Es estado de la pantalla, no del perfil — lo que se guarda es el
-    // dibujo que sale de pulsar «Dibujar».
-    var seleccion by remember { mutableStateOf<Map<String, AvatarVocabulary.Option>>(emptyMap()) }
+    // grupo lo sustituye. Arranca con los rasgos del avatar actual (se guardan al pulsar
+    // «Dibujar»), para que añadir unas gafas no borre el peinado elegido la vez anterior.
+    var seleccion by remember {
+        mutableStateOf(
+            viewModel.savedTraits().mapNotNull { o -> AvatarVocabulary.groupOf(o)?.let { it.title to o } }.toMap(),
+        )
+    }
     var showVocab by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
@@ -183,7 +187,7 @@ fun ProfileEditorScreen(
                             // En el orden de la tabla, no en el de los toques: así la misma
                             // elección da siempre el mismo texto.
                             val elegidas = AvatarVocabulary.groups.mapNotNull { seleccion[it.title] }
-                            viewModel.setAvatarFromText(AvatarVocabulary.describe(elegidas))
+                            viewModel.setAvatarFromTraits(elegidas)
                         },
                         enabled = seleccion.isNotEmpty(),
                         modifier = Modifier.weight(1f),
@@ -488,12 +492,10 @@ private fun AvatarVocabularyPicker(
             AnimatedVisibility(expanded) {
                 Column {
                     Text(
-                        // Lo que no se elige NO se hereda del rostro derivado: el parser parte
-                        // de los valores de fábrica de AvatarAttributes. Decirlo evita que alguien
-                        // elija sólo «Gafas» y se sorprenda de que le cambie el pelo.
+                        // Cierto desde AvatarVocabulary.compose: lo no elegido se toma del
+                        // rostro derivado, así que cambiar las gafas no toca el pelo.
                         "Uno por cada rasgo: tocar otro lo cambia, y tocar el elegido lo quita. " +
-                            "Lo que no elijas se dibuja con un aspecto estándar, no el de tu " +
-                            "rostro propio.",
+                            "Lo que no elijas se queda como en tu rostro propio.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),

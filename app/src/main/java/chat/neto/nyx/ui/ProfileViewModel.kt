@@ -7,7 +7,7 @@ import chat.neto.nyx.AgeGate
 import chat.neto.nyx.MyProfile
 import chat.neto.nyx.MyProfilePrefs
 import chat.neto.nyx.avatar.AvatarRenderer
-import chat.neto.nyx.core.avatar.AttributeParser
+import chat.neto.nyx.core.avatar.AvatarVocabulary
 import chat.neto.nyx.core.avatar.AvatarIdentity
 import chat.neto.nyx.core.avatar.AvatarPrompt
 import chat.neto.nyx.core.model.BoardCard
@@ -85,28 +85,38 @@ class ProfileViewModel @Inject constructor(
             val bytes = deriveAvatar()
             _avatar.value = bytes
             MyProfilePrefs.setAvatar(context, bytes)
+            MyProfilePrefs.setAvatarTraits(context, emptyList())
         }
     }
 
+    /** Los rasgos con que se dibujó el avatar actual, para que la pantalla los muestre marcados. */
+    fun savedTraits(): List<AvatarVocabulary.Option> =
+        MyProfilePrefs.avatarTraits(context).mapNotNull { AvatarVocabulary.optionFor(it) }
+
     /**
-     * Dibuja el avatar desde una descripción libre. El texto pasa **antes** por [AvatarPrompt]:
-     * es el filtro de sólo adultos (RF-09), y tiene que estar delante de cualquier vía de
-     * entrada, no sólo de ésta — si algún día hay selectores, también pasan por aquí.
+     * Dibuja el rostro propio con los rasgos [elegidos] encima: lo que no se elige se queda como
+     * en el derivado del PeerID ([AvatarVocabulary.compose]). La descripción pasa antes por el
+     * filtro RF-09, igual que cuando era texto libre: las opciones son todas adultas por
+     * construcción y hay un test que lo exige, pero el filtro es la garantía, no la tabla.
      */
-    fun setAvatarFromText(description: String) {
+    fun setAvatarFromTraits(elegidos: List<AvatarVocabulary.Option>) {
         viewModelScope.launch {
-            when (val r = AvatarPrompt.validate(description)) {
+            when (val r = AvatarPrompt.validate(AvatarVocabulary.describe(elegidos))) {
                 is AvatarPrompt.Result.Invalid -> _message.value = r.reason
                 is AvatarPrompt.Result.Valid -> {
                     val bytes = withContext(Dispatchers.Default) {
-                        val attrs = AttributeParser.parse(r.text)
-                        ImageCodec.compress(AvatarRenderer(AVATAR_PX).render(attrs))
+                        runCatching {
+                            val base = AvatarIdentity.attributesFor(chat.myPeerId())
+                            val attrs = AvatarVocabulary.compose(base, elegidos)
+                            ImageCodec.compress(AvatarRenderer(AVATAR_PX).render(attrs))
+                        }.getOrNull()
                     }
                     if (bytes == null) {
                         _message.value = "No se pudo generar el avatar"
                     } else {
                         _avatar.value = bytes
                         MyProfilePrefs.setAvatar(context, bytes)
+                        MyProfilePrefs.setAvatarTraits(context, elegidos.map { it.term })
                     }
                 }
             }

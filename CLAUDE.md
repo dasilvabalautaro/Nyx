@@ -336,8 +336,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > (4.13–4.16)**: `AvatarVocabulary` (`:core`) offers Spanish trait chips that compose terms the
 > English-only parser actually understands (a suggestion the parser ignores is worse than none —
 > `AvatarVocabularyTest` walks the whole table and caught 4 misclassified entries; **since
-> 6 Oct 2026 (4.19) the chips are the only input** — the English free-text field is gone, one
-> option per group, and the test also combines every pair of options); `DisplayNames` disambiguates repeated nicknames with a PeerID tail (visibility, not
+> 6 Oct 2026 (4.19/4.20) the chips are the only input** — the English free-text field is gone,
+> one option per group, the test combines every pair of options, and `AvatarVocabulary.compose`
+> applies the chosen traits **on top of the PeerID-derived face**, so what you don't choose
+> stays as in your own face; the choice is persisted with the avatar); `DisplayNames` disambiguates repeated nicknames with a PeerID tail (visibility, not
 > anti-spoofing — that's the safety number's job); profile caps tightened (nickname 32→20, bio
 > 300→250, interests 10→5) **after looking at a full card on the phone** — the card is the hook,
 > not the biography — with reader-side clamping + `…` because a stranger's card need not respect
@@ -611,7 +613,7 @@ Use the Gradle wrapper (`./gradlew`).
   and is unaffected. Fixing it means a `flatDir` repo + Maven coordinates, rippling into
   `settings.gradle.kts` and `build-aar.sh` — left alone, nothing real needs it.
 - Install on the device: `./gradlew :app:installDebug` (keeps app data).
-- All JVM unit tests: `./gradlew testDebugUnitTest` (410 tests as of 6 Oct 2026).
+- All JVM unit tests: `./gradlew testDebugUnitTest` (415 tests as of 6 Oct 2026).
 - One module / one class:
   `./gradlew :p2p-signaling:testDebugUnitTest --tests "chat.neto.nyx.p2p.RendezvousServiceTest"`
 - Migration tests on device: `./gradlew :data:connectedDebugAndroidTest` — **safe**: a library

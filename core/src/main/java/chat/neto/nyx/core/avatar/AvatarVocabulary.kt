@@ -53,14 +53,20 @@ object AvatarVocabulary {
         val title: String,
         val options: List<Option>,
         val read: (AvatarAttributes) -> String,
+        /**
+         * Pone en unos atributos el valor que fija este grupo. Es lo que permite que lo **no**
+         * elegido se quede como en el rostro propio ([compose]). En gafas, pendientes y pecas
+         * escribe el campo explícito, que manda sobre el `accessory` heredado.
+         */
+        val write: (AvatarAttributes, String) -> AvatarAttributes,
     )
 
     private fun opts(vararg pairs: Pair<String, String>) = pairs.map { Option(it.first, it.second) }
 
     val groups: List<Group> = listOf(
         Group(
-            "Expresión",
-            opts(
+            title = "Expresión",
+            options = opts(
                 "Sonriente" to "smiling",
                 "Serena" to "calm",
                 "Alegre" to "happy",
@@ -68,10 +74,12 @@ object AvatarVocabulary {
                 "Seria" to "serious",
                 "Amable" to "friendly",
             ),
-        ) { it.expression },
+            read = { it.expression },
+            write = { a, v -> a.copy(expression = v) },
+        ),
         Group(
-            "Peinado",
-            opts(
+            title = "Peinado",
+            options = opts(
                 "Corto" to "short hair",
                 "Rapado" to "buzz hair",
                 "Rizado" to "curly hair",
@@ -85,10 +93,12 @@ object AvatarVocabulary {
                 "Rapado a los lados" to "undercut hair",
                 "Sin pelo" to "bald hair",
             ),
-        ) { it.hairStyle },
+            read = { it.hairStyle },
+            write = { a, v -> a.copy(hairStyle = v) },
+        ),
         Group(
-            "Color de pelo",
-            opts(
+            title = "Color de pelo",
+            options = opts(
                 "Negro" to "black hair",
                 "Castaño" to "brown hair",
                 "Caoba" to "auburn hair",
@@ -100,10 +110,12 @@ object AvatarVocabulary {
                 "Rosa" to "pink hair",
                 "Verde" to "green hair",
             ),
-        ) { it.hairColor },
+            read = { it.hairColor },
+            write = { a, v -> a.copy(hairColor = v) },
+        ),
         Group(
-            "Tono de piel",
-            opts(
+            title = "Tono de piel",
+            options = opts(
                 "Muy clara" to "porcelain skin",
                 "Clara" to "light skin",
                 "Beige" to "beige skin",
@@ -114,10 +126,12 @@ object AvatarVocabulary {
                 "Oscura" to "deep skin",
                 "Muy oscura" to "ebony skin",
             ),
-        ) { it.skinTone },
+            read = { it.skinTone },
+            write = { a, v -> a.copy(skinTone = v) },
+        ),
         Group(
-            "Color de ojos",
-            opts(
+            title = "Color de ojos",
+            options = opts(
                 "Marrones" to "brown eyes",
                 "Azules" to "blue eyes",
                 "Verdes" to "green eyes",
@@ -125,20 +139,24 @@ object AvatarVocabulary {
                 "Avellana" to "hazel eyes",
                 "Ámbar" to "amber eyes",
             ),
-        ) { it.eyeColor },
+            read = { it.eyeColor },
+            write = { a, v -> a.copy(eyeColor = v) },
+        ),
         Group(
-            "Forma de ojos",
-            opts(
+            title = "Forma de ojos",
+            options = opts(
                 "Almendrados" to "almond eyes",
                 "Redondos" to "round eyes",
                 "Rasgados" to "narrow eyes",
                 "Grandes" to "wide eyes",
                 "Caídos" to "hooded eyes",
             ),
-        ) { it.eyeShape },
+            read = { it.eyeShape },
+            write = { a, v -> a.copy(eyeShape = v) },
+        ),
         Group(
-            "Cara",
-            opts(
+            title = "Cara",
+            options = opts(
                 "Redonda" to "round face",
                 "Ovalada" to "oval face",
                 "Cuadrada" to "square face",
@@ -146,78 +164,94 @@ object AvatarVocabulary {
                 "Alargada" to "long face",
                 "Diamante" to "diamond face",
             ),
-        ) { it.faceShape },
+            read = { it.faceShape },
+            write = { a, v -> a.copy(faceShape = v) },
+        ),
         Group(
-            "Nariz",
-            opts(
+            title = "Nariz",
+            options = opts(
                 "Recta" to "straight nose",
                 "Pequeña" to "small nose",
                 "Respingona" to "button nose",
                 "Ancha" to "wide nose",
                 "Puntiaguda" to "pointed nose",
             ),
-        ) { it.noseStyle },
+            read = { it.noseStyle },
+            write = { a, v -> a.copy(noseStyle = v) },
+        ),
         Group(
-            "Cejas",
-            opts(
+            title = "Cejas",
+            options = opts(
                 "Naturales" to "natural brows",
                 "Gruesas" to "thick brows",
                 "Finas" to "thin brows",
                 "Arqueadas" to "arched brows",
                 "Anguladas" to "angled brows",
             ),
-        ) { it.browStyle },
+            read = { it.browStyle },
+            write = { a, v -> a.copy(browStyle = v) },
+        ),
         Group(
-            "Vello facial",
-            opts(
+            title = "Vello facial",
+            options = opts(
                 "Barba de días" to "stubble",
                 "Bigote" to "mustache",
                 "Perilla" to "goatee",
                 "Barba corta" to "short beard",
                 "Barba cerrada" to "full beard",
             ),
-        ) { it.facialHair },
+            read = { it.facialHair },
+            write = { a, v -> a.copy(facialHair = v) },
+        ),
         Group(
-            "Gafas",
-            opts(
+            title = "Gafas",
+            options = opts(
                 "Redondas" to "round glasses",
                 "Cuadradas" to "square glasses",
                 "Rectangulares" to "rectangular glasses",
                 "De sol" to "sunglasses",
             ),
-        ) { it.effectiveGlasses },
+            read = { it.effectiveGlasses },
+            write = { a, v -> a.copy(glasses = v) },
+        ),
         Group(
-            "Pecas",
-            opts(
+            title = "Pecas",
+            options = opts(
                 "Pocas" to "light freckles",
                 // "many", no "heavy": el parser lee `many freckles` y con cualquier otro
                 // adjetivo cae en `light`, así que la opción daba **las pocas pecas** de la
                 // opción de al lado. El test lo comprueba por valor, no por "cambió algo".
                 "Muchas" to "many freckles",
             ),
-        ) { it.effectiveFreckles },
+            read = { it.effectiveFreckles },
+            write = { a, v -> a.copy(freckles = v) },
+        ),
         Group(
-            "Pendientes",
-            opts(
+            title = "Pendientes",
+            options = opts(
                 "Pequeños" to "studs earrings",
                 "Aros" to "hoops earrings",
             ),
-        ) { it.effectiveEarrings },
+            read = { it.effectiveEarrings },
+            write = { a, v -> a.copy(earrings = v) },
+        ),
         Group(
-            "Ropa",
-            opts(
+            title = "Ropa",
+            options = opts(
                 "Cuello redondo" to "crew neck",
                 "Cuello de pico" to "v-neck",
                 "Camisa" to "collared shirt",
                 "Sudadera" to "hoodie",
                 "Cuello alto" to "turtleneck",
             ),
-        ) { it.clothing },
+            read = { it.clothing },
+            write = { a, v -> a.copy(clothing = v) },
+        ),
         Group(
-            "Color de ropa",
+            title = "Color de ropa",
             // "top" y no "shirt": "collared shirt" es una prenda del grupo de arriba, y un
             // "white shirt" junto a ella se leería como dos camisas.
-            opts(
+            options = opts(
                 "Blanca" to "white top",
                 "Gris oscuro" to "charcoal top",
                 "Roja" to "red top",
@@ -226,10 +260,12 @@ object AvatarVocabulary {
                 "Mostaza" to "mustard top",
                 "Morada" to "purple top",
             ),
-        ) { it.clothingColor },
+            read = { it.clothingColor },
+            write = { a, v -> a.copy(clothingColor = v) },
+        ),
         Group(
-            "Fondo",
-            opts(
+            title = "Fondo",
+            options = opts(
                 "Coral" to "coral background",
                 "Menta" to "mint background",
                 "Cielo" to "sky background",
@@ -239,13 +275,46 @@ object AvatarVocabulary {
                 "Rosa" to "rose background",
                 "Turquesa" to "teal background",
             ),
-        ) { it.background },
+            read = { it.background },
+            write = { a, v -> a.copy(background = v) },
+        ),
     )
 
     /** Todas las opciones, para los tests que las validan contra el parser. */
     val allOptions: List<Option> = groups.flatMap { it.options }
 
+    /** El grupo de una opción de esta tabla, o `null` si no es de aquí. */
+    fun groupOf(option: Option): Group? = groups.firstOrNull { option in it.options }
+
+    /**
+     * La opción cuyo término es [term], o `null`. Sirve para recuperar lo guardado: si una
+     * versión futura quita una opción, el término viejo se ignora en vez de romper el perfil.
+     * Los términos son únicos en toda la tabla (hay un test que lo exige).
+     */
+    fun optionFor(term: String): Option? = allOptions.firstOrNull { it.term == term }
+
     private val EYE_COLORS = setOf("brown", "blue", "green", "gray", "hazel", "amber")
+
+    /**
+     * El rostro que resulta de partir de [base] —el derivado del PeerID— y cambiar **sólo** los
+     * grupos con algo elegido. Lo no elegido se queda como estaba: cambiar las gafas no toca el
+     * pelo.
+     *
+     * Hasta el 6 oct 2026 el dibujo salía de `AttributeParser.parse(describe(...))` a secas, que
+     * parte de los valores de fábrica: elegir sólo «Gafas» te cambiaba también el pelo, la piel y
+     * los ojos por los estándar. Se hace aquí y no en el parser porque el parser tiene un gemelo
+     * en Python que tiene que dibujar igual; esto es una capa encima, sólo de Nyx.
+     *
+     * El texto sigue pasando por el parser —y antes por el filtro RF-09, en quien llame— para
+     * saber qué valor pide cada opción; de ahí se toma únicamente lo de los grupos elegidos.
+     */
+    fun compose(base: AvatarAttributes, selected: Collection<Option>): AvatarAttributes {
+        if (selected.isEmpty()) return base
+        val pedido = AttributeParser.parse(describe(selected))
+        return groups.fold(base) { acc, g ->
+            if (g.options.any { it in selected }) g.write(acc, g.read(pedido)) else acc
+        }
+    }
 
     /**
      * Compone, a partir de las opciones elegidas, el texto que lee el parser.

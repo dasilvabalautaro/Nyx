@@ -61,6 +61,14 @@ object MyProfilePrefs {
     private const val KEY_LEGACY_TIP_ADDRESS = "profile_tip_address"
     private const val KEY_HAS_AVATAR = "profile_has_avatar"
 
+    /**
+     * Los rasgos con los que se dibujó el avatar actual, como términos del vocabulario separados
+     * por saltos de línea (ningún término lleva uno). Vacío = rostro derivado o dibujado antes de
+     * que esto existiera. Se guarda para que, al volver a la pantalla, lo elegido siga marcado y
+     * añadir unas gafas no borre el peinado de la vez anterior.
+     */
+    private const val KEY_AVATAR_TRAITS = "profile_avatar_traits"
+
     /** Separador de intereses. Los intereses se sanean quitando saltos, así que no puede chocar. */
     private const val INTEREST_SEPARATOR = "\n"
 
@@ -101,6 +109,15 @@ object MyProfilePrefs {
         update(context) { it.copy(ageMin = min, ageMax = max) }
 
     /** Bytes del avatar, o `null` si no hay. Se leen del fichero, no de prefs. */
+    /** Términos de los rasgos con que se dibujó el avatar actual (ver [KEY_AVATAR_TRAITS]). */
+    fun avatarTraits(context: Context): List<String> =
+        settings(context).getString(KEY_AVATAR_TRAITS, null).orEmpty()
+            .split('\n').filter { it.isNotBlank() }
+
+    fun setAvatarTraits(context: Context, terms: List<String>) {
+        settings(context).edit().putString(KEY_AVATAR_TRAITS, terms.joinToString("\n")).apply()
+    }
+
     fun avatarBytes(context: Context): ByteArray? {
         init(context)
         if (!_profile.value.hasAvatar) return null
@@ -143,7 +160,7 @@ object MyProfilePrefs {
         settings(context).edit()
             .remove(KEY_NICKNAME).remove(KEY_AGE_MIN).remove(KEY_AGE_MAX)
             .remove(KEY_INTERESTS).remove(KEY_BIO).remove(KEY_LEGACY_TIP_ADDRESS)
-            .remove(KEY_HAS_AVATAR)
+            .remove(KEY_HAS_AVATAR).remove(KEY_AVATAR_TRAITS)
             .apply()
         _profile.value = MyProfile()
     }

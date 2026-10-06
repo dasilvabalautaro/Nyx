@@ -1613,6 +1613,19 @@ resuelve la decisión. Detalle completo en
       de ayuda, que prometía que lo no elegido «queda como en tu rostro»: se dibuja con los
       valores estándar del motor. Verificado en el TECNO sin tocar el avatar guardado: elegir,
       sustituir y quitar rasgos.
+- [x] 4.20 **Lo no elegido se queda como en el rostro propio** (6 oct 2026, a propuesta del
+      autor tras 4.19). Antes el dibujo partía de los valores de fábrica del parser: elegir sólo
+      «Gafas» cambiaba también pelo, piel y ojos. Ahora `AvatarVocabulary.compose(base,
+      elegidos)` parte del rostro derivado del PeerID y cambia **sólo** los grupos elegidos; cada
+      grupo sabe leer y escribir su atributo (en gafas, pendientes y pecas escribe el campo
+      explícito, que manda sobre el `accessory` heredado). Se hace en Kotlin, encima del parser,
+      para no tocar el gemelo en Python. Lo elegido **se guarda** con el avatar
+      (`profile_avatar_traits`), así que al volver a la pantalla sigue marcado y añadir unas
+      gafas no borra el peinado anterior; «El mío» lo borra. Cuatro tests nuevos sobre cuatro
+      rostros derivados (incluida la pareja de rasgos sobre una base), uno falsificado a mano.
+      Verificado en el TECNO con copia previa del avatar del autor y restauración byte a byte:
+      «Largo» → salir y volver (sigue marcado) → «+ Redondas» → rostro derivado con pelo largo
+      y gafas.
 - [x] 5.1 Nueva paleta — hecha el 2 sep 2026, y **no eligiendo 60 valores a ojo**: se parte
       de la paleta base M3 de Google (semilla `#6750A4`, generada con HCT, contrastes ya
       garantizados) y se rota **solo el matiz** en CIELAB LCh (primario −10° → índigo

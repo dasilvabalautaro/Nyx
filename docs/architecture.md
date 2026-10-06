@@ -319,7 +319,7 @@ Herramientas: `cmd/nyx-report` (moderación sobre todas las cajas) y `cmd/peerid
 
 ## Pruebas
 
-- **JVM** (`./gradlew testDebugUnitTest`): 407 tests a 6 oct 2026. Cubren `ChatService`
+- **JVM** (`./gradlew testDebugUnitTest`): 410 tests a 6 oct 2026. Cubren `ChatService`
   (entrega, ack, bloqueo, reintento, borrado), `CallService` (dos extremos en memoria),
   `LikeService`, `ReportService`, ratchet (propiedades y concurrencia), migraciones, avatar
   (incluido un golden generado con el gemelo Python) y los contenidos de la Ayuda.

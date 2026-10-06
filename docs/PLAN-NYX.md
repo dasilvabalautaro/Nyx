@@ -1594,6 +1594,25 @@ resuelve la decisión. Detalle completo en
       verificado en el TECNO que el editor de perfil abre con el perfil guardado intacto.
 
 ### 5. Identidad visual
+- [x] 4.19 **«Tu rostro» sin el campo en inglés** (6 oct 2026, reportado por el autor: no se
+      entendía qué poner en «Descripción del rostro» teniendo «Elegir rasgos» debajo). El campo
+      era la entrada del parser, que sólo lee inglés: las fichas escribían ahí `smiling, curly
+      hair`. Se quitó, y las fichas pasan a ser la única entrada: **una por rasgo** (tocar otra
+      del grupo la sustituye; antes se sumaban y «Corto» + «Largo» quedaban las dos), con lo
+      elegido arriba en español y una ✕. Para no perder nada, se añadieron como fichas los
+      rasgos que sólo se podían escribir a mano (nariz, color de ropa, cejas naturales y
+      anguladas), y «Ojos» y «Detalles» se partieron en grupos de un solo atributo. **Fallo
+      encontrado por el camino**: el parser lee los ojos de un solo término, así que «Azules» +
+      «Rasgados» (`blue eyes, narrow eyes`) perdían la forma en silencio — 49 combinaciones
+      rotas en producción. `AvatarVocabulary.describe` las funde (`blue narrow eyes`), y
+      `AvatarVocabularyTest` gana un test que combina **todas las parejas** de opciones
+      (falsificado a mano: sin la fusión, las 49 fallan) y otro que exige que cada opción toque
+      sólo su atributo. La duda de si las fichas dibujaban peor que el texto (p. ej. «barba
+      corta») se descartó: son la misma vía; aquel fallo era del trazado y se arregló en 4.17
+      (comprobado renderizando las barbas con el gemelo en Python). También se corrigió el texto
+      de ayuda, que prometía que lo no elegido «queda como en tu rostro»: se dibuja con los
+      valores estándar del motor. Verificado en el TECNO sin tocar el avatar guardado: elegir,
+      sustituir y quitar rasgos.
 - [x] 5.1 Nueva paleta — hecha el 2 sep 2026, y **no eligiendo 60 valores a ojo**: se parte
       de la paleta base M3 de Google (semilla `#6750A4`, generada con HCT, contrastes ya
       garantizados) y se rota **solo el matiz** en CIELAB LCh (primario −10° → índigo

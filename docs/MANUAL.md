@@ -104,9 +104,11 @@ Los contadores se ponen en rojo si te pasas, en lugar de cortar tu texto sin avi
 
 **El rostro.** Nyx no admite fotos en el tablón: una foto es el dato más identificable que
 existe, y el tablón es público. Por defecto tu rostro se genera a partir de tu PeerID, así
-que es solo tuyo y no tienes que hacer nada. Si prefieres otro, abre **Elegir rasgos**, toca
-los rasgos que quieras (o escribe una descripción) y pulsa **Dibujar**. La app no dibuja
-descripciones que pidan rasgos de un menor.
+que es solo tuyo y no tienes que hacer nada. Si prefieres otro, abre **Elegir rasgos**, elige
+**uno por rasgo** (peinado, color de pelo, piel, ojos, nariz, cejas, barba, gafas, ropa, fondo…)
+y pulsa **Dibujar**. Tocar otro rasgo del mismo tipo lo cambia, y lo que llevas elegido aparece
+arriba con una ✕ para quitarlo. Lo que no elijas se dibuja con un aspecto estándar, no el de tu
+rostro propio.
 
 > Un rostro dibujado **no sirve para saber quién es alguien**: cualquiera puede describir la
 > misma cara. Para eso está la verificación de identidad ([§6.3](#63-verificar-la-identidad)).

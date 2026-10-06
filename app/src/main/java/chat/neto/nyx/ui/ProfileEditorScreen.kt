@@ -56,7 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import chat.neto.nyx.core.avatar.AvatarVocabulary
 import chat.neto.nyx.MyProfilePrefs
 import kotlin.math.roundToInt
@@ -81,7 +83,10 @@ fun ProfileEditorScreen(
     val context = LocalContext.current
 
     var showTerms by remember { mutableStateOf(false) }
-    var avatarPrompt by remember { mutableStateOf("") }
+    // Un rasgo elegido por grupo, con el título del grupo como clave: elegir otro del mismo
+    // grupo lo sustituye. Es estado de la pantalla, no del perfil — lo que se guarda es el
+    // dibujo que sale de pulsar «Dibujar».
+    var seleccion by remember { mutableStateOf<Map<String, AvatarVocabulary.Option>>(emptyMap()) }
     var showVocab by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
@@ -140,26 +145,32 @@ fun ProfileEditorScreen(
                     AvatarPreview(avatar)
                     Spacer(Modifier.size(16.dp))
                     Text(
-                        "Nyx te da un rostro propio derivado de tu identidad. Puedes " +
-                            "describir otro con \"Elegir rasgos\", que va componiendo la " +
-                            "descripción por ti.",
+                        "Nyx te da un rostro propio, derivado de tu identidad. Si prefieres " +
+                            "otro, elige rasgos aquí abajo y pulsa «Dibujar».",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                TextField(
-                    value = avatarPrompt,
-                    onValueChange = { avatarPrompt = it },
-                    label = { Text("Descripción del rostro") },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3,
+                // Lo elegido, en español y quitable una a una. Sustituye al antiguo campo
+                // «Descripción del rostro», que mostraba lo mismo en inglés —lo que lee el
+                // parser— y nadie sabía qué escribir en él (ver AvatarVocabulary).
+                RasgosElegidos(
+                    seleccion = seleccion,
+                    onQuitar = { titulo -> seleccion = seleccion - titulo },
                 )
                 Spacer(Modifier.height(8.dp))
                 AvatarVocabularyPicker(
                     expanded = showVocab,
+                    seleccion = seleccion,
                     onToggle = { showVocab = !showVocab },
-                    onPick = { term -> avatarPrompt = AvatarVocabulary.append(avatarPrompt, term) },
+                    onPick = { grupo, opcion ->
+                        seleccion = if (seleccion[grupo] == opcion) {
+                            seleccion - grupo // tocar la elegida la quita
+                        } else {
+                            seleccion + (grupo to opcion) // y otra del grupo la sustituye
+                        }
+                    },
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,13 +180,16 @@ fun ProfileEditorScreen(
                             // el rostro fuera de la pantalla, justo lo que se acaba de pedir
                             // ver. Elegir rasgos y mirar el resultado son dos momentos, no uno.
                             showVocab = false
-                            viewModel.setAvatarFromText(avatarPrompt)
+                            // En el orden de la tabla, no en el de los toques: así la misma
+                            // elección da siempre el mismo texto.
+                            val elegidas = AvatarVocabulary.groups.mapNotNull { seleccion[it.title] }
+                            viewModel.setAvatarFromText(AvatarVocabulary.describe(elegidas))
                         },
-                        enabled = avatarPrompt.isNotBlank(),
+                        enabled = seleccion.isNotEmpty(),
                         modifier = Modifier.weight(1f),
                     ) { Text("Dibujar") }
                     OutlinedButton(
-                        onClick = { avatarPrompt = ""; showVocab = false; viewModel.useDerivedAvatar() },
+                        onClick = { seleccion = emptyMap(); showVocab = false; viewModel.useDerivedAvatar() },
                         modifier = Modifier.weight(1f),
                     ) { Text("El mío") }
                 }
@@ -387,37 +401,61 @@ private fun Counter(actual: Int, maximo: Int, sufijo: String = "") {
 
 
 /**
- * Selector de rasgos: el usuario toca en español y el campo se rellena con lo que el parser
- * entiende.
- *
- * # Por qué existe
- *
- * `AttributeParser` sólo lee **inglés** y exige contexto — «brown» suelto no asigna nada, hace
- * falta «brown hair». Delante de alguien que habla español, un campo de texto libre es un juego
- * de adivinanzas donde casi todo lo que escriba se ignora **en silencio**, que es el peor fallo
- * posible: no distingue "no te he entendido" de "eso ya era el valor por defecto".
- *
- * Traducir el parser habría sido peor: el vocabulario vive por duplicado en Kotlin y Python —
- * tienen que dibujar lo mismo— así que añadir un segundo idioma son cuatro sitios que se
- * desincronizan. Aquí el idioma se resuelve en la interfaz y el contrato con el parser no cambia.
- *
- * Escribir a mano sigue funcionando para quien conozca el vocabulario; esto es un atajo, no un
- * sustituto.
+ * Los rasgos elegidos, en español, cada uno con su ✕. Lleva el nombre del grupo delante porque
+ * varias etiquetas se repiten entre grupos («Azul» es un color de pelo y de ropa; «Rosa», de
+ * pelo y de fondo) y sueltas no se sabría a qué se refieren.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RasgosElegidos(
+    seleccion: Map<String, AvatarVocabulary.Option>,
+    onQuitar: (String) -> Unit,
+) {
+    if (seleccion.isEmpty()) {
+        Text(
+            "Aún no has elegido rasgos.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        AvatarVocabulary.groups.forEach { grupo ->
+            val opcion = seleccion[grupo.title] ?: return@forEach
+            InputChip(
+                selected = true,
+                onClick = { onQuitar(grupo.title) },
+                label = {
+                    Text("${grupo.title}: ${opcion.label}", style = MaterialTheme.typography.bodySmall)
+                },
+                trailingIcon = {
+                    Icon(
+                        NyxCloseIcon,
+                        contentDescription = "Quitar ${opcion.label}",
+                        modifier = Modifier.size(InputChipDefaults.IconSize),
+                    )
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Selector de rasgos: el usuario elige en español, **uno por grupo**, y [AvatarVocabulary.describe]
+ * compone lo que entiende el parser. Es la única forma de describir el rostro: el campo de texto
+ * en inglés que había antes se quitó el 6 oct 2026 (el porqué, en `AvatarVocabulary`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AvatarVocabularyPicker(
     expanded: Boolean,
+    seleccion: Map<String, AvatarVocabulary.Option>,
     onToggle: () -> Unit,
-    onPick: (String) -> Unit,
+    onPick: (grupo: String, opcion: AvatarVocabulary.Option) -> Unit,
 ) {
-    // Cabecera con forma de control desplegable, no un enlace de texto.
-    //
-    // Antes era un `TextButton` suelto debajo del campo, y ahí se perdía: leído entre una
-    // descripción y dos botones parecía una etiqueta más, no la puerta de "aquí se define tu
-    // aspecto" — que es lo único que hay en esta pantalla para quien no conozca el vocabulario
-    // en inglés del parser. Ahora es una superficie con su chevron, el mismo lenguaje que las
-    // tarjetas de la Ayuda, y se ve que se abre antes de tocarla.
+    // Cabecera con forma de control desplegable, no un enlace de texto: entre los botones de
+    // abajo, un `TextButton` suelto parecía una etiqueta más y no la puerta de "aquí se define
+    // tu aspecto". Mismo lenguaje que las tarjetas de la Ayuda.
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "rasgos-chevron")
     Surface(
         onClick = onToggle,
@@ -435,7 +473,7 @@ private fun AvatarVocabularyPicker(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        "Peinado, piel, ojos, barba, gafas…",
+                        "Peinado, piel, ojos, nariz, barba, gafas, ropa…",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -450,8 +488,12 @@ private fun AvatarVocabularyPicker(
             AnimatedVisibility(expanded) {
                 Column {
                     Text(
-                        "Toca los rasgos que quieras. Se van sumando a la descripción, y lo que " +
-                            "no elijas queda como está.",
+                        // Lo que no se elige NO se hereda del rostro derivado: el parser parte
+                        // de los valores de fábrica de AvatarAttributes. Decirlo evita que alguien
+                        // elija sólo «Gafas» y se sorprenda de que le cambie el pelo.
+                        "Uno por cada rasgo: tocar otro lo cambia, y tocar el elegido lo quita. " +
+                            "Lo que no elijas se dibuja con un aspecto estándar, no el de tu " +
+                            "rostro propio.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
@@ -465,13 +507,11 @@ private fun AvatarVocabularyPicker(
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             grupo.options.forEach { opcion ->
-                                SuggestionChip(
-                                    onClick = { onPick(opcion.term) },
+                                FilterChip(
+                                    selected = seleccion[grupo.title] == opcion,
+                                    onClick = { onPick(grupo.title, opcion) },
                                     label = {
-                                        Text(
-                                            opcion.label,
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
+                                        Text(opcion.label, style = MaterialTheme.typography.bodySmall)
                                     },
                                 )
                             }

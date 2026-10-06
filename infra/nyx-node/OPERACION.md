@@ -151,9 +151,16 @@ whois <último salto que responde>
 ```
 
 Si la caja está bien y es el camino: **no reiniciar**, esperar (suelen ser transitorios) y, si
-dura, abrir ticket a Vultr con el traceroute. Corolario para la monitorización: un
-`check-nodes.sh` que corra **solo** desde la Mac no sabe distinguir las dos cosas; programado,
-debería poder confirmarse desde la otra caja antes de dar la alarma por "nodo caído".
+dura, abrir ticket a Vultr con el traceroute.
+
+**Vigilancia automática** (desde el 6 oct 2026): `aviso/vigilar-nodos.sh`, instalado con
+`bash infra/nyx-node/aviso/instalar.sh` como LaunchAgent `chat.neto.nyx.nodos` (cada 30 min,
+registro en `~/Library/Logs/nyx-nodos.log`, estado en `~/Library/Application Support/Nyx/
+vigilancia/`). Corre `check-nodes.sh` y, antes de avisar, clasifica cada fallo justo como
+arriba: si la Mac llega al 4001 pero una sonda falla es **falla** (avisa); si no llega pero la
+otra caja sí, es **camino** (solo registro); si tampoco llega la otra caja, **caído** (avisa); si
+no puede preguntar a la otra, **sin confirmar** (avisa). Avisa al cambiar de estado y una vez
+al recuperarse; sin internet en la Mac, calla.
 
 ## Comprobar el nodo desde la Mac (sondas)
 

@@ -637,6 +637,11 @@ Go (bridge and node) — needs `export PATH="/usr/local/bin:$HOME/go/bin:$PATH"`
   Live on-device discovery against it: `adb reverse tcp:4101 tcp:4101`, then
   `NyxDiscoveryDeviceTest` with `-Pandroid.testInstrumentationRunnerArguments.{class,bootstrap,rendezvous}`
   (it self-skips without them — but it is an `:app` instrumented test, see the warning above).
+- Operator alerts on this Mac: `bash infra/nyx-node/aviso/instalar.sh` installs two LaunchAgents,
+  `chat.neto.nyx.denuncias` (new reports, every 6 h) and `chat.neto.nyx.nodos`
+  (`vigilar-nodos.sh`, every 30 min). The latter confirms a failing node **from the other box**
+  before alerting: on 6 Oct 2026 São Paulo looked dead from the Mac while the box was fine and
+  the broken thing was the Starlink → Cirion → Vultr route.
 - Node operation (deploy, backups, DNS, second node) is in
   [infra/nyx-node/OPERACION.md](infra/nyx-node/OPERACION.md); moderation (`nyx-report
   status|decrypt|ban|unban|log`, over **every** box) in

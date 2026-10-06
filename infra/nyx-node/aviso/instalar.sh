@@ -1,22 +1,29 @@
 #!/bin/bash
-# Instala el aviso de denuncias como LaunchAgent del usuario. Idempotente.
+# Instala los dos avisos del operador como LaunchAgents del usuario. Idempotente.
+#
+#   chat.neto.nyx.denuncias  cada 6 h: ¿hay denuncias nuevas en alguna caja?
+#   chat.neto.nyx.nodos      cada 30 min: ¿falla de verdad algún nodo? (vigilar-nodos.sh)
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-SCRIPT="$DIR/comprobar-denuncias.sh"
-LOG="$HOME/Library/Logs/nyx-denuncias.log"
-DEST="$HOME/Library/LaunchAgents/chat.neto.nyx.denuncias.plist"
+mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs" "$HOME/keys/nyx-operator"
 
-mkdir -p "$(dirname "$DEST")" "$(dirname "$LOG")" "$HOME/keys/nyx-operator"
-sed -e "s|__RUTA__|$SCRIPT|" -e "s|__LOG__|$LOG|" \
-    "$DIR/chat.neto.nyx.denuncias.plist" > "$DEST"
+# instalar <etiqueta> <script> <log>
+instalar() {
+  local label="$1" script="$2" log="$3"
+  local dest="$HOME/Library/LaunchAgents/$label.plist"
+  sed -e "s|__RUTA__|$script|" -e "s|__LOG__|$log|" "$DIR/$label.plist" > "$dest"
+  launchctl unload "$dest" 2>/dev/null || true
+  launchctl load "$dest"
+  echo "Instalado $label"
+  echo "  registro:   $log"
+  echo "  quitarlo:   launchctl unload $dest && rm $dest"
+}
 
-launchctl unload "$DEST" 2>/dev/null || true
-launchctl load "$DEST"
+instalar chat.neto.nyx.denuncias "$DIR/comprobar-denuncias.sh" "$HOME/Library/Logs/nyx-denuncias.log"
+instalar chat.neto.nyx.nodos "$DIR/vigilar-nodos.sh" "$HOME/Library/Logs/nyx-nodos.log"
 
-echo "Instalado. Comprueba cada 6 h y al arrancar sesión."
-echo "  registro:   $LOG"
-echo "  quitarlo:   launchctl unload $DEST && rm $DEST"
 echo
-echo "Prueba ahora:"
-bash "$SCRIPT" && echo "(sin denuncias pendientes, o nodo inalcanzable: en ambos casos calla)"
+echo "Los dos arrancan ya (RunAtLoad) y callan si no hay nada que contar."
+echo "Prueba del de denuncias, ahora:"
+bash "$DIR/comprobar-denuncias.sh" && echo "(sin denuncias nuevas, o ninguna caja alcanzable: en ambos casos calla)"

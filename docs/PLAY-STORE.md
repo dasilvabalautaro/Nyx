@@ -173,9 +173,9 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
 - [x] **Aviso de denuncias instalado** (6 oct 2026): LaunchAgent `chat.neto.nyx.denuncias`,
       cada 6 h y al iniciar sesión, preguntando a las dos cajas; registro en
       `~/Library/Logs/nyx-denuncias.log`.
-- [ ] **Chequeo programado de los nodos**: `check-nodes.sh` existe pero nada lo ejecuta solo
-      para Nyx (solo está el de Krypta). El 6 oct 2026 São Paulo dejó de responder y se
-      descubrió por casualidad, al instalar el aviso de denuncias.
+- [x] **Vigilancia de los nodos** (6 oct 2026): LaunchAgent `chat.neto.nyx.nodos`, cada
+      30 min, que confirma cada fallo desde la otra caja antes de avisar, para no confundir un
+      nodo caído con una ruta rota (el caso de São Paulo ese mismo día; ver OPERACION.md).
 - [ ] **Textos en `strings.xml`**: la UI está escrita directamente en Kotlin y solo en
       español. No bloquea publicar en Latinoamérica; bloquea traducir.
 - [ ] **No ampliar a EE. UU. desde Console sin más**: allí las leyes de verificación de edad

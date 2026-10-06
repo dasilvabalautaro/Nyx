@@ -167,13 +167,15 @@ numeración están permitidos (solo tiene que crecer). Nyx es una ficha nueva
 - [x] **Topes finitos del relay** (desplegados el 21 ago 2026).
 - [x] **`node.key` de los dos nodos respaldados y verificados** (derivan su PeerID real).
 - [ ] **Alerta de tráfico de salida en Vultr** (plan 1.19): relayv2 no tiene tope agregado.
-- [ ] **Respaldo de la clave privada del operador fuera de la máquina.** Si se pierde, no se
-      puede leer ninguna denuncia pasada y cambiarla exige otra versión en Play (la parte
-      pública va compilada en el APK).
-- [ ] **Avisos instalados en la máquina del operador.** A 5 oct 2026 no hay en
-      `~/Library/LaunchAgents` ni el aviso de denuncias (`aviso/instalar.sh`) ni un chequeo
-      programado de `check-nodes.sh` para Nyx; solo está el de Krypta. Sin el primero, una
-      denuncia puede quedarse sin leer, que es justo lo que Play exige que no pase.
+- [x] **Respaldo de la clave privada del operador fuera de la máquina** (6 oct 2026, hecho por
+      el autor). Si se pierde, no se puede leer ninguna denuncia pasada y cambiarla exige otra
+      versión en Play (la parte pública va compilada en el APK).
+- [x] **Aviso de denuncias instalado** (6 oct 2026): LaunchAgent `chat.neto.nyx.denuncias`,
+      cada 6 h y al iniciar sesión, preguntando a las dos cajas; registro en
+      `~/Library/Logs/nyx-denuncias.log`.
+- [ ] **Chequeo programado de los nodos**: `check-nodes.sh` existe pero nada lo ejecuta solo
+      para Nyx (solo está el de Krypta). El 6 oct 2026 São Paulo dejó de responder y se
+      descubrió por casualidad, al instalar el aviso de denuncias.
 - [ ] **Textos en `strings.xml`**: la UI está escrita directamente en Kotlin y solo en
       español. No bloquea publicar en Latinoamérica; bloquea traducir.
 - [ ] **No ampliar a EE. UU. desde Console sin más**: allí las leyes de verificación de edad

@@ -1365,8 +1365,8 @@ resuelve la decisión. Detalle completo en
       formateo *y* de punta a punta sobre lo que sale por la red.
       (c) Un fallo de entrega **devuelve el texto en claro**, para que la UI pueda ofrecer la
       exportación local en vez de dejar al usuario creyendo que su denuncia llegó a alguien.
-      *Nodo redesplegado en ambas cajas (2 sep 2026). Falta solo el respaldo de la clave del
-      operador fuera de la máquina.*
+      *Nodo redesplegado en ambas cajas (2 sep 2026). La clave del operador
+      quedó respaldada fuera de la máquina el 6 oct 2026, y el aviso de denuncias instalado.*
 - [x] 4.4-original *(Absorbida por 4.4 + 4.4b + 3.13; se conserva el enunciado.)* Mecanismo de reporte que cumpla la política UGC de Play: bloqueo inmediato +
       evidencia (PeerID, fragmento de conversación, nota libre) **enviada al operador como
       sobre cifrado** (con capacidad de expulsar el PeerID del tablón), más exportación

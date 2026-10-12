@@ -219,6 +219,23 @@ mirar en el Diagnóstico si la conexión sube a directa o se queda en relay, y c
 
 ---
 
+## 9. Protocolo v4 y linaje rediseñado (portados de Krypta el 12 oct 2026) — **PENDIENTE (2 móviles)**
+
+Portados de la auditoría interna de Krypta (`docs/krypta/AUDITORIA-interna-2026-10-11.md`). El
+protocolo v4 cambia las derivaciones del ratchet, el linaje tiene tope y relevo, y la base pasa a
+v10. Está cubierto en la JVM, con los mismos tests que en Krypta, pero en Nyx **no ha cruzado entre
+dos móviles**. En Krypta, la pareja v4↔v4 y un archivo de 4,5 MB por el buzón se comprobaron el
+12 oct.
+
+**En un móvil, ✅ 12 oct 2026**: instalado como actualización en el TECNO, la base real pasa de v9 a
+v10 y la app arranca con la conversación, su vista previa y «conectado».
+
+1. - [ ] Con los dos móviles en el build nuevo: un chat de ida y vuelta, una foto y un archivo de
+     unos MB. En «Verificar identidad» tiene que aparecer «Su app anuncia el protocolo v4».
+2. - [ ] Un **like** de uno a otro, que no va por el ratchet: tiene que seguir llegando igual.
+3. - [ ] Reinstalar uno (con su copia de seguridad) y escribirse. La conversación tiene que seguir, y
+     en el chat del otro tiene que salir «La sesión con este contacto se ha reiniciado».
+
 ## Ya verificado en Nyx
 
 Por fecha, lo más reciente primero. El detalle está en

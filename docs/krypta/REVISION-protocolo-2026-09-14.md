@@ -450,9 +450,17 @@ herramienta habitual para analizar ratchets.
 cada paso como atómico, y la carrera estaba entre pasos. Eso es trabajo de la auditoría de código y
 de los tests de concurrencia, que ya existen.
 
-**Estado:** plan escrito; **nada modelado**. Tamarin no está instalado en la Mac de desarrollo.
-Queda por decidir si lo hace el autor (la curva de aprendizaje es de semanas) o se encarga junto con
-la revisión.
+**Estado (11 oct 2026): M1 y M2 hechos**, en [formal/](formal/README.md), con Tamarin 1.12.0
+compilado en la Mac. Los dos encuentran solos lo que ya se sabía, que es la prueba de que modelan lo
+que creemos:
+
+- **M1 encuentra W-15** (A-01 de la [auditoría interna](AUDITORIA-interna-2026-10-11.md)) con las
+  derivaciones v3, y lo da por cerrado con las v4.
+- **M2 encuentra H-4.**
+
+M1 está acotado a la época 1 y dos mensajes. L3 (recuperación frente a un atacante pasivo), M3 y M4
+siguen sin hacer. `formal/verificar.sh` comprueba los 16 resultados. Los modelos los hizo el
+proyecto con IA: no son un análisis independiente.
 
 ---
 
@@ -474,12 +482,15 @@ la revisión.
 | Binarios de la etiqueta | ✅ AAR y APK de depuración arm64 compilados **desde un clon limpio** de la etiqueta y **publicados en su release de GitHub** el 14 sep 2026, con sha256 (SOLICITUD §5) que coinciden con los que calcula GitHub. Fueron los del móvil del autor hasta que se instaló un build del commit `8d02875`. **Esos binarios no son reproducibles**, y se vio después que salieron del NDK 25.2, no del 26.1. Hacerlos destapó que `build-aar.sh` fallaba en un clon limpio (arreglado en `26bd405`). **Desde `8d02875` el AAR es reproducible** (plan §4.3) |
 | Textos de la solicitud (OTF, correo de seguimiento, presupuesto y alcance técnico) | ✅ [SOLICITUD-revision-externa.md](SOLICITUD-revision-externa.md). **La tramita el autor** |
 | Canal cifrado para recibir los hallazgos | ✅ Clave PGP publicada el 22 sep 2026 ([`pgp-key.asc`](../pgp-key.asc), huella en [SECURITY.md](../SECURITY.md)) |
-| Solicitud enviada (fecha, vía, identificador) | ✅ 22 sep 2026, formulario del OTF Security Lab ([apply.opentech.fund/security-lab](https://apply.opentech.fund/security-lab/)). Estado: **OTF Review**. Identificador: **#23596** («Krypta (#23596)») |
+| Solicitud enviada (fecha, vía, identificador) | ✅ 22 sep 2026, formulario del OTF Security Lab ([apply.opentech.fund/security-lab](https://apply.opentech.fund/security-lab/)). Identificador: **#23596** («Krypta (#23596)»). **Resultado: «Dismissed»**, conocido el 11 oct 2026 (motivos en SOLICITUD §1.1) |
+| Segunda vía | ❌ NLnet (Restack), descartado el 11 oct 2026 por su política de IA generativa (§5.3) |
+| Tercera vía | 🟡 Revisión pagada acotada; presupuestos antes del 30 nov 2026 (§5.3) |
+| Especificación en inglés | ✅ [ESPECIFICACION-protocolo.en.md](ESPECIFICACION-protocolo.en.md) (11 oct 2026) |
 
 ### 5.2 Qué pedir, en este orden
 
 1. **Revisión de diseño** del protocolo por un criptógrafo, de pocos días. Es lo que más aporta por
-   lo que cuesta. Cubre §5 a §9 de la especificación, las debilidades W-1 a W-14 y los diseños
+   lo que cuesta. Cubre §5 a §9 de la especificación, las debilidades W-1 a W-16 y los diseños
    post-cuántico y de rotación.
 2. **Auditoría del código del camino criptográfico**, no de toda la app:
    - **Kotlin**: `Ratchet`, `RatchetState`, `RatchetSessions`, `RoomRatchetStore` y `RatchetDao`,
@@ -494,8 +505,21 @@ la revisión.
 ### 5.3 Vías
 
 - **Security Lab del Open Technology Fund.** Audita gratis proyectos abiertos de libertad en
-  internet. El requisito de código abierto ya se cumple; hay que confirmar la elegibilidad y los
-  plazos, que pueden ser de meses.
+  internet. **Solicitado el 22 sep 2026 y rechazado** («Dismissed», conocido el 11 oct 2026): pide
+  base de usuarios, respaldo de la comunidad y foco en usuarios de entornos represivos, que Krypta
+  hoy no puede demostrar.
+- **NLnet, fondo Restack** (Comisión Europea, Horizon Europe). Becas de 5 000 a 50 000 € con
+  auditoría de seguridad como ayuda práctica, y Bolivia es elegible. **Descartado el 11 oct 2026**:
+  su formulario dice *«We are not interested in AI-generated projects or proposals»*, y 102 de los
+  105 commits de Krypta llevan `Co-Authored-By: Claude`. Su política de IA (v1.1) no lo prohíbe,
+  pero exige registro de procedencia de prompts, y lo puramente generado no cuenta como trabajo
+  pagable. El rechazo se veía casi seguro.
+- **Revisión pagada acotada: la vía elegida (11 oct 2026).** Presupuestos antes del 30 nov 2026,
+  pidiendo dos cifras: solo el alcance A (diseño, unos 3 a 5 días de un criptógrafo) y A + el
+  núcleo del B. Estimación de orden de magnitud, sin cotizaciones todavía: del orden de 4 000 a
+  8 000 € solo A, y de 10 000 a 20 000 € A + B, más en las firmas grandes. Pedirlo también a
+  criptógrafos independientes o académicos, no solo a empresas. Requisito previo: la especificación
+  en inglés ([ESPECIFICACION-protocolo.en.md](ESPECIFICACION-protocolo.en.md)).
 - **Una revisión pagada acotada** a los puntos 1 y 2, con una empresa de criptografía aplicada.
 
 En los dos casos hay que pedir un **informe publicable**: es lo que convierte la revisión en algo
@@ -508,6 +532,13 @@ comprobable y no en otra afirmación.
   cambio.
 - **No se empieza** el post-cuántico, las fases 4 y 5 de la rotación, ni ningún cambio a la regla
   del linaje (H-4) hasta tener el informe.
+- **Caducidad de la congelación (decidida el 11 oct 2026).** Se pensó con una revisión del OTF en
+  curso; rechazada esa, quedaba sin fecha de fin y bloqueaba H-4, H-5 y W-6 de forma indefinida.
+  Ahora dura **hasta el 30 nov 2026**, plazo para reunir presupuestos de una revisión pagada (§5.3)
+  y decidir. Si se contrata, sigue congelado hasta tener el informe: un auditor de pago no debe
+  revisar un formato que ya cambió. Si no se contrata, la congelación se levanta: se etiqueta
+  `revision-externa-2` sobre el último commit con el formato actual y después se arregla H-4,
+  empezando por el modelo M2 (§4). Ese cambio se publicaría sin revisión externa, y así se diría.
 
 ---
 
@@ -518,10 +549,10 @@ comprobable y no en otra afirmación.
    revisión de diseño independiente (§9): W-6 fijado en un test, W-14 declarado y KCI no prometido.
 2. ⬜ Este build en los dos móviles, y §16 entero, incluidos los puntos nuevos 11 y 12.
 3. ⬜ La comparación con SPQR en DISENO-postcuantico.
-4. 🟡 Solicitud al OTF, o presupuesto de una revisión acotada. **Textos listos y commit etiquetado
-   (`revision-externa-1`) el 14 sep 2026**, en [SOLICITUD-revision-externa.md](SOLICITUD-revision-externa.md).
-   La tramita el autor. Antes de enviar conviene publicar una clave PGP en SECURITY.md.
-5. ⬜ Modelo formal M1 y M2: decidir quién lo hace.
+4. 🟡 Solicitud de revisión. **OTF enviada el 22 sep 2026 y rechazada** (conocido el 11 oct 2026).
+   NLnet descartado por su política de IA. Vía elegida: revisión pagada acotada, con presupuestos
+   antes del 30 nov 2026 (§5.3 y SOLICITUD-revision-externa §1.2).
+5. ✅ Modelo formal M1 y M2 (11 oct 2026, [formal/](formal/README.md)): encuentran W-15 y H-4.
 6. ⬜ Revisión, informe publicado y correcciones.
 7. ⬜ Solo después: rediseño de H-4 y H-5, post-cuántico y rotación.
 

@@ -581,7 +581,7 @@ checklist: [docs/PLAN-NYX.md](docs/PLAN-NYX.md); Play/UGC compliance:
                 palette, attributes, parser, vocabulary, the RF-09 AvatarPrompt filter and
                 AvatarIdentity). Pure decision logic that deserves a JVM test lands here.
 :data           Room on SQLCipher: entities/DAOs for contacts, messages, likes,
-                blocked_peers, ratchet_sessions/ratchet_seen; NyxDatabase (v9), Migrations,
+                blocked_peers, ratchet_sessions/ratchet_seen; NyxDatabase (v10), Migrations,
                 Room*Repository impls, crypto/ (SqlCipher, DatabaseKey, KeystoreVault),
                 DataModule (Hilt).
 :native-bridge  Libp2pNode (Kotlin over the gomobile AAR), IdentityStore +
@@ -709,7 +709,7 @@ and their PeerIDs are in the box at the top of this file.
   (`setMailboxProcessor`, `setIncomingNotifier`), never a `SharedFlow(replay = 0)` — that
   silently drops emissions with no subscriber, which is how alerts were lost in a process
   revived only by the heartbeat alarm.
-- **Room migrations, never destructive.** `NyxDatabase` v9; schemas export to
+- **Room migrations, never destructive.** `NyxDatabase` v10 (since 12 Oct 2026, `MIGRATION_9_10` ported from Krypta: epoch-0 seen digests never pruned); schemas export to
   **`data/src/androidTest/assets/`** (`sourceSets["androidTest"].assets` throws under AGP 9.2.1
   for library modules). Every schema change = a `Migration` + version bump; destructive fallback
   only from v1. `MigrationSqlTest` (JVM) diffs migration SQL against the exported JSON.

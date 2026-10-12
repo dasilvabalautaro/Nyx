@@ -65,6 +65,21 @@ después: el `.aar` no está en git.
 
 | Commit de Krypta | Fecha | Qué es | Aquí |
 | --- | --- | --- | --- |
+| `0c054eb` | 12 oct 2026 | Versión del protocolo del contacto en «Verificar identidad»; Diagnóstico de 150 líneas | **Portado** en `a1c1883`, limpio. |
+| `d364c7e` | 12 oct 2026 | Docs: pruebas con dos móviles del 12 oct | **No aplica**: resultados de las pruebas de Krypta (`PRUEBAS-PENDIENTES.md`). |
+| `63d0032` | 11 oct 2026 | Docs: estado de la fase 3 de la auditoría interna | **Copiado** a `docs/krypta/AUDITORIA-interna-2026-10-11.md` en el refresco de este repaso. |
+| `e3e8808` | 11 oct 2026 | Rediseño del linaje: tope, relevo (solo v4) y aviso (W-4, W-6) | **Portado** en `63f0fb3`. A mano: la entrada de ayuda de W-6 (aquí cita `docs/krypta/`) y la `Pareja` de los tests (`FakeBlocks`/`FakeLikes`). Los likes no pasan por el relevo. El modelo M2b va en `docs/krypta/formal/`. |
+| `a88a7f9` | 11 oct 2026 | Docs: propuesta del rediseño del linaje | **Copiado** con `docs/krypta/DISENO-ratchet.md` (§1.13, ya como implementado). |
+| `ed26e11` | 11 oct 2026 | Modelos en Tamarin M1 y M2 | **Copiado** a `docs/krypta/formal/` (con M2b). Describen Krypta con sus etiquetas `krypta-…`; el protocolo es el mismo. |
+| `7ea3efc` | 11 oct 2026 | Protocolo v4: raíz separada de las cadenas y época 0 atada (W-15, W-16) | **Portado** en `ad51512`, limpio. Las etiquetas nuevas salen `nyx-rtc-root4`/`nyx-rtc-chain4`, coherentes con el prefijo de aquí. |
+| `4100f5f` | 11 oct 2026 | `secure_delete` en cada conexión | **Portado** en `610ed34`; las importaciones a mano. |
+| `f0fa581` | 11 oct 2026 | Fase 1 de la auditoría: llamadas estrictas, huellas de la época 0 sin poda (base v10), modo de protección visible | **Portado** en `134f3c1`. A mano: el parser del sobre `C` (aquí le sigue el `L`), el test de migración (`TEST_DB`) y el constructor del test de protección. **La base de Nyx pasa a v10** con la misma `MIGRATION_9_10`; el `10.json` es el de Nyx. |
+| `ef949cf` | 11 oct 2026 | Auditoría interna; W-15 y W-16 fijadas en `RatchetCompromisoTest` | **Portado** en `ea4b120` el código (test y dos comentarios de etiquetas); la auditoría, copiada a `docs/krypta/`. |
+| `9017e89` | 11 oct 2026 | Docs: revisión pagada como vía, congelación, especificación en inglés | **No aplica**: el proceso de revisión de Krypta. La copia de referencia aquí es la española. |
+| `e7c009f` | 11 oct 2026 | Docs: el OTF rechazó la solicitud; NLnet | **No aplica**: proceso de revisión de Krypta. |
+| `d0d9b00` | 4 oct 2026 | Docs: la 1.6 de Krypta subida a Play | **No aplica**: ficha de Krypta. |
+| `a638f61` | 3 oct 2026 | Docs: archivos entre dos móviles y parón nocturno | **No aplica**: pruebas de Krypta. |
+| `4e1db03` | 3 oct 2026 | versionCode 7 / 1.6 de Krypta | **No aplica**: versión de Krypta. |
 | `98354a6` | 22 sep 2026 | Docs: manual al día (identidad en Keystore, pendientes de Play) | **No aplica**: solo docs de Krypta (`MANUAL.md`, `CLAUDE.md`). |
 | `cb1688a` | 22 sep 2026 | Docs: identificador de la solicitud al OTF | **No aplica**: solo docs de Krypta (revisión externa de Krypta). |
 | `7e3c969` | 22 sep 2026 | Docs: solicitud enviada al OTF Security Lab | **No aplica**: solo docs de Krypta (revisión externa de Krypta). |
@@ -157,7 +172,14 @@ después: el `.aar` no está en git.
 Todo lo anterior a `dfc84fb` (main de Krypta el 21 ago 2026) está en el historial común: el
 `git log upstream/main --not HEAD` sale vacío, así que no hay deuda acumulada de antes.
 
-**Último repaso: 24 sep 2026.** El tip de Krypta en `main` es `a310ced`. Este repaso decidió 79
+**Último repaso: 12 oct 2026.** El tip de Krypta en `main` es `0c054eb`. Decidió los 15 commits
+desde `a310ced`: **6 portados** (lo que salió de la auditoría interna del 11 oct: fase 1, protocolo
+v4, rediseño del linaje y la versión del contacto en «Verificar identidad»), los documentos de
+diseño, la especificación, la auditoría y los modelos formales **copiados** a `docs/krypta/`, y el
+resto anotado como «no aplica». Con esto la base de Nyx pasa a **v10**. Sin cambios en el nodo ni
+en el AAR. El bucle de "Cómo se usa" no imprime nada.
+
+**Repaso anterior: 24 sep 2026.** El tip de Krypta en `main` era `a310ced`. Este repaso decidió 79
 commits (los 11 que quedaban del 21 ago al 3 sep y los 68 del 8 al 22 sep): **26 portados** —dos
 solo en parte, `68458bc` y `8c4d874`— en 23 commits de aquí, y el resto anotados como «no
 aplica» o dentro de uno de los bloques pendientes. El de **respuestas citadas** (`37f185d`) se portó el

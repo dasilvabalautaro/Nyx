@@ -417,6 +417,149 @@ toca a este diseño:
   decisión de no tocarla antes de la revisión externa sigue en pie. Lo fija `RatchetTest` y va como
   pregunta a la revisión.
 
+### 1.12 Protocolo v4: raíz separada de las cadenas y época 0 con frescura (11 oct 2026)
+
+La [auditoría interna](AUDITORIA-interna-2026-10-11.md) del 11 oct 2026 encontró dos fallos en
+§1.1–§1.4, y los dos se arreglan cambiando derivaciones, no la forma del ratchet:
+
+- **W-15 (A-01).** `RK(e)` se guarda, y `CK(e, d) = HKDF(RK(e), "chain:e:d")` sale de ella desde
+  N = 0. Quien se lleve el estado rederiva la época en curso entera. En el doble ratchet de Signal la
+  raíz nueva y la cadena son **salidas independientes** del KDF de raíz, y la raíz no lleva a la
+  cadena.
+- **W-16 (A-02).** La época 0 depende solo de `S`, del linaje y de la dirección. Dos sesiones con el
+  mismo linaje repiten clave y nonce.
+
+**Derivaciones v4.**
+
+```
+época e ≥ 1:   RK(e) ‖ CK(e,0) ‖ CK(e,1) = HKDF(dh, salt = RK(e−1), "krypta-rtc-root4:" ‖ e, 96)
+época 0:       RK(L,0) igual que en v3 (derivable de S, sin PFS a propósito)
+               CK(L,0,d) = HKDF(RK(L,0), ∅, "krypta-rtc-chain4:0:" ‖ d ‖ ":" ‖ P_d, 32)
+```
+
+`P_d` es la **propuesta efímera de quien escribe en el sentido `d`**, la `next_pub` que ya viaja en
+la cabecera de cada sobre de la época 0. Se sortea nueva al crear cada sesión, así que dos sesiones
+con el mismo linaje dejan de compartir cadena. HKDF-Expand encadena sus bloques con la PRK, que no
+se guarda, así que conocer `RK(e)` no da `CK(e, ·)`.
+
+**Cómo entra sin romper a nadie.** Dos bits nuevos de flags, que van en la cabecera y, por tanto, en
+el AAD:
+
+| Bit | Nombre | Significa |
+|---|---|---|
+| 1 | `FLAG_NEXT_V4` | La `next_pub` de este sobre es una propuesta v4 |
+| 2 | `FLAG_EPOCH_V4` | La época de este sobre usa derivaciones v4 |
+
+- La época `e+1` usa el KDF v4 **si y solo si las dos propuestas que la forman son v4**. Los dos
+  extremos evalúan la misma condición sobre los mismos datos, igual que el propio avance.
+- Mi propuesta es v4 si, cuando la sorteé, el contacto constaba como ≥ 4 (`KDF4_MIN_PROTOCOL`). La
+  suya la marca su `FLAG_NEXT_V4`.
+- Quien entra en una época por la cabecera (`H.e = e+1`, sin haber visto la propuesta) usa el
+  `FLAG_EPOCH_V4` del sobre.
+- En la época 0, el emisor ata su cadena a su propuesta si el contacto consta como ≥ 4, y lo marca
+  con `FLAG_EPOCH_V4`. El receptor la deriva con la `next_pub` de la cabecera.
+- Una época 0 que llega con otra propuesta en el mismo linaje (el caso de W-16 visto desde el
+  receptor) se abre derivándola aparte. Las huellas de la época 0 no se podan (base v10), así que
+  reproducirla no la vuelve a abrir.
+- A un cliente v3 nunca se le ponen estos bits: los ignora al recibir y derivaría mal. De ahí el
+  umbral propio, por la regla del 11 sep: **una versión nueva no es el umbral de nada**.
+
+**Consecuencias.**
+
+- Las sesiones en curso no migran nada: pasan solas a v4 en el siguiente avance en que las dos
+  propuestas lo sean.
+- `RatchetState` pasa al formato 2 (los flags de las propuestas y de la época, y la propuesta a la
+  que está atada la recepción de la época 0). El formato 1 se sigue leyendo. Un cliente anterior que
+  encuentre un blob de formato 2 lo trata como ilegible y reengancha, que es el camino ya previsto.
+- **Lo que no arregla**: el linaje forjado (W-4), la autenticación a nivel de `S` (W-3) ni la época
+  0, que sigue sin PFS. Una sesión creada antes de saber que el otro es v4 deja su época 0 sin atar
+  hasta el primer avance.
+
+### 1.13 Rediseño del linaje: tope, relevo y aviso (11 oct 2026, implementado)
+
+**El problema**, ya confirmado por el modelo M2 ([formal/](formal/README.md)):
+
+- **H-4 / W-4.** Quien tenga `S` manda un sobre de época 0 con un linaje forjado muy alto, el
+  receptor lo adopta y queda en la sesión del atacante **para siempre**: ningún linaje honrado lo
+  supera. Con `Long.MAX_VALUE`, literalmente nunca (A-03, fijado en `RatchetCompromisoTest`).
+- **W-6.** Quien pierde el estado con el reloj atrasado crea un linaje menor, el otro no lo adopta y
+  un sentido queda roto sin arreglo automático.
+
+**El suelo.** Con autenticación a nivel de `S` (W-3), quien tenga `S` puede suplantar a cualquiera
+de los dos **mientras siga activo**; eso solo lo arreglaría una firma con credenciales que no se
+deriven de la identidad robada, y está fuera de alcance. Lo que sí se puede arreglar es que **un
+solo sobre baste para siempre**, y el W-6.
+
+**Candidatas descartadas.**
+
+| Candidata | Por qué no |
+|---|---|
+| Solo acotar el linaje a «ahora + margen» | Evita el `Long.MAX_VALUE`, pero sigue sin vuelta atrás: nadie vuelve a crear un linaje |
+| Exigir prueba de época ≥ 1 para adoptar | Tras perder el estado no hay nada que probar: rompe P8 |
+| Que el usuario confirme cada adopción | Rompe la recuperación automática y le pide decidir algo que no puede comprobar |
+| Linaje como contador persistente | No sobrevive a una reinstalación, que es justo el caso |
+| Firmar la recuperación con la identidad | No protege de quien robó la identidad: tiene la firma. Solo serviría para KCI (W-3) |
+
+**Propuesta: tope, relevo y aviso.**
+
+1. **Tope (R1).** Un linaje mayor se adopta solo si `L ≤ ahora + 10 min`, con el reloj de quien
+   recibe. Por encima del tope se trata como uno menor: su época 0 se abre (`openOld`) pero no se
+   adopta. Cierra el `Long.MAX_VALUE` y acota cuánto puede adelantarse un linaje forjado.
+2. **Relevo (R2).** Cuando llega de un contacto un sobre con pinta de v2 que no abre, y su cabecera
+   reclama un linaje **mayor** que el nuestro en una época ≥ 1 (la época 0 se habría abierto), se
+   crea una sesión nueva con `L' = máx(ahora, L_cabecera + 1)`, si cabe en el tope, y se le manda
+   el `V` por ella. Es el reengache de hoy, pero con sesión nueva, y con su mismo límite de una vez
+   cada 5 minutos por contacto.
+   - **W-6 queda cubierta**: el que restauró con el reloj atrasado recibe sobres del linaje vigente
+     que no abre y crea uno por encima. El otro lo adopta, porque cabe en su tope (el linaje vigente
+     lo creó él en el pasado).
+   - **H-4 pasa de «sin vuelta atrás» a «solo mientras el atacante siga activo»**. El extremo
+     legítimo recibe sobres del linaje forjado que no abre, crea uno por encima y el otro lo adopta,
+     con propuestas honradas. Si el atacante puso el linaje justo en el tope, la espera es como
+     mucho de 10 minutos. Para mantener el secuestro tiene que volver a intervenir cada vez.
+3. **Aviso (R3).** Al adoptar un linaje nuevo en una sesión que ya había salido de la época 0, el
+   chat muestra una fila de sistema: «La sesión con X se ha reiniciado. Si no ha reinstalado ni
+   restaurado Krypta, verifica su identidad». Es lo que hace Signal cuando cambia el número de
+   seguridad, y vuelve visible tanto el secuestro como los relevos forzados.
+
+**El coste, dicho claro.** El disparador de R2 **no está autenticado**: es un sobre que no abre.
+Un nodo malicioso (A1) puede dejar basura con un linaje alto en la cabecera, bajo la etiqueta del
+buzón ciego (la ve) o mintiendo en el `from`. Con eso fuerza un relevo cada 5 minutos: la pareja
+vuelve a la época 0, sin secreto hacia adelante hasta la siguiente respuesta, y el linaje sube hasta
+el tope. **No lee nada**: la época 0 solo se abre con `S`. Lo acotan el tope, el límite de ritmo y
+el aviso de R3, que haría visible el abuso. Hoy, ese mismo sobre basura ya dispara un reengache;
+lo que se añade es que también reinicia la sesión.
+
+**Lo que pasó al implementarlo** (decidido por el autor el 11 oct 2026, con el coste a la vista):
+
+- **M2b** ([formal/](formal/README.md)). Tamarin verifica que, sin `S`, nadie adopta un linaje que no
+  haya creado un extremo honrado, aunque el atacante fabrique cabeceras a su gusto. Lo verifica
+  **suponiendo** un lema auxiliar que no consigue cerrar. Verifica también el tope. Las trazas de
+  recuperación no terminaron, y las cubren los tests. Su primera versión encontró una **reflexión**:
+  sin el sentido en la clave de la época 0, un sobre devuelto al emisor se abría. Krypta ya lleva el
+  sentido; el modelo no lo llevaba.
+- **Sesiones hermanas.** `RatchetPropertyTest`, con relojes atrasados y linajes forjados, encontró
+  un bloqueo permanente con la semilla 506. Tras perder el estado, un segundo relevo puede caer en
+  el **mismo** linaje que uno anterior (cabecera + 1, si el otro sigue en la suya). Las dos sesiones
+  quedan con el mismo linaje y propuestas distintas, y nada las movía, porque el linaje no era
+  mayor. R2 salta ahora también con el mismo linaje y una época posterior a la nuestra. Un sobre
+  legítimo de la época siguiente abre y los atrasados traen una época menor, así que solo queda la
+  sesión hermana.
+- **Solo con v4.** La misma prueba, corrida en v3 (semilla 504), encontró que esos dos relevos al
+  mismo linaje **repiten clave y nonce** en la época 0, que en v3 depende solo de `S`, el linaje y
+  el sentido. En v4 va atada a una propuesta nueva y no pasa. Por eso R2 solo se aplica a contactos
+  que anuncian ≥ 4. Con los v3 quedan R1 y R3.
+- **Tests**:
+  - `ChatServiceTest`: W-6 se arregla sola, el linaje forjado ya no es para siempre, una cabecera
+    falsa provoca como mucho un relevo y nunca por encima del tope, y con un contacto v3 no hay
+    relevo.
+  - `RatchetTest` y `RatchetCompromisoTest` dan la vuelta a los que fijaban el «sin vuelta atrás» y
+    el `Long.MAX_VALUE`.
+  - `RatchetPropertyTest` corre 80 semillas con relojes, linajes forjados y relevo.
+
+  Que los tests muerden se comprobó quitando el relevo: fallan los tres de extremo a extremo y la
+  prueba de caos.
+
 ## 2. Por qué no el doble ratchet tal cual
 
 Merece la pena dejar escrito el callejón, porque el diseño de arriba es una desviación y las

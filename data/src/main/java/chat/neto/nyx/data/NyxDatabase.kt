@@ -24,7 +24,7 @@ import chat.neto.nyx.data.entity.RatchetSessionEntity
         RatchetSessionEntity::class,
         RatchetSeenEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

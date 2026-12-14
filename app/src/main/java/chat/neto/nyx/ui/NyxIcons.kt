@@ -572,6 +572,29 @@ val NyxLockIcon: ImageVector by lazy {
 }
 
 /**
+ * El glifo de la app: luna creciente con un destello (el mismo path que `ic_stat_nyx` y que los
+ * dos de `ic_launcher_foreground`). Se usa como motivo en el fondo "Nyx" del chat.
+ */
+val NyxBrandIcon: ImageVector by lazy {
+    materialIcon(
+        "Brand",
+        "M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9 9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36 " +
+            "-0.98,1.37 -2.58,2.26 -4.4,2.26 -2.98,0 -5.4,-2.42 -5.4,-5.4 0,-1.81 0.89,-3.42 " +
+            "2.26,-4.4C12.92,3.04 12.46,3 12,3zM17.8,4.2L18.5,5.9L20.2,6.6L18.5,7.3L17.8,9L17.1," +
+            "7.3L15.4,6.6L17.1,5.9Z",
+    )
+}
+
+/** Llave (`Key` de Material Symbols): motivo del fondo "Nyx" del chat. */
+val NyxKeyIcon: ImageVector by lazy {
+    materialIcon(
+        "Key",
+        "M7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM12.65,10C11.83,7.67 " +
+            "9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65z",
+    )
+}
+
+/**
  * Icono "compartir" (equivalente a `Share` de Material), también local para no añadir
  * `material-icons-core`/`-extended` solo por dos iconos.
  */

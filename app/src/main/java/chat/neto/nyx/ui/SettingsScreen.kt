@@ -64,6 +64,7 @@ import chat.neto.nyx.AppLock
 import chat.neto.nyx.NyxNotifications
 import chat.neto.nyx.ThemeMode
 import chat.neto.nyx.ThemePreference
+import chat.neto.nyx.ChatWallpaperPreference
 import chat.neto.nyx.p2p.WanStatus
 
 /**
@@ -373,6 +374,16 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Text(
+                    "Fondo del chat",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                )
+                val wallpaper by ChatWallpaperPreference.wallpaper.collectAsState()
+                ChatWallpaperPicker(
+                    selected = wallpaper,
+                    onSelect = { ChatWallpaperPreference.set(context, it) },
+                )
             }
 
             SettingsCard("Red") {

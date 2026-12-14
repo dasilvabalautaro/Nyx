@@ -309,7 +309,7 @@ Nyx no se copia en Google Drive; esta es la única copia posible.
 | **Red local** | Encontrar contactos en la misma WiFi como atajo. Desactivado por defecto: Nyx funciona por internet sin él |
 | **Bloqueo de la app** | Pedir huella, cara o el PIN del móvil para entrar, y cuándo volver a bloquear (al instante, 1 min o 5 min). Nyx no guarda ninguna contraseña. Activarlo y desactivarlo pide autenticarse |
 | **Privacidad** | Perfiles bloqueados |
-| **Apariencia** | Tema Sistema, Claro u Oscuro, al instante |
+| **Apariencia** | Tema Sistema, Claro u Oscuro, al instante, y el fondo del chat: Liso, Puntos, Líneas, Nyx (lunas, candados y llaves muy tenues; el de por defecto) o Suave. Es una preferencia de este móvil: no se envía a nadie ni va en la copia |
 | **Red** | Lista de nodos de Nyx. Viene configurada; no hace falta tocarla |
 | **Recepción en segundo plano** | Probar un aviso y abrir los ajustes del sistema ([§7.3](#73-recibir-con-la-app-cerrada)) |
 | **Diagnóstico** | Estado de la conexión y un registro técnico, útil para reportar problemas |

@@ -267,6 +267,14 @@ comparación `>=`) y bloquean la **primera publicación**, no el primer arranque
   DEVICE_CREDENTIAL`): Nyx no guarda ningún secreto de desbloqueo.
 - **Tema**: paleta M3 índigo/ciruela/oro rosado generada con `tools/nyx-palette.py` (rotación de
   tono en CIELAB LCh sobre la base de M3); claro/oscuro/sistema con `ThemePreference`.
+- **Chat** (portado de Krypta `d820f5f`, 14 dic 2026): burbuja con cola en triángulo en todas
+  (`BubbleShape`), foto/GIF a sangre con la hora encima (`MediaShape`), y la recibida con colores
+  propios del chat (`ui/theme/ChatColors.kt`, `LocalChatColors` en `NyxTheme`): los de Krypta con
+  el matiz rotado a los neutros de aquí, mismos contrastes (relleno 1,80:1 y borde 3,36:1 en
+  oscuro), sin tocar los roles M3 globales. **Fondo del chat**: cinco plantillas dibujadas con
+  colores del tema (`ui/ChatWallpaperLayer.kt`), elegidas en Ajustes → Apariencia
+  (`ui/ChatWallpaperPicker.kt`) y guardadas en `nyx_settings` (`ChatWallpaperPreference`, por
+  defecto "Nyx": la luna del icono con candados, llaves y escudos; local, no va en la copia).
 
 ## Datos (`:data`)
 

@@ -65,6 +65,7 @@ después: el `.aar` no está en git.
 
 | Commit de Krypta | Fecha | Qué es | Aquí |
 | --- | --- | --- | --- |
+| `d820f5f` | 14 dic 2026 | Chat: burbuja con cola, foto/GIF dentro de la burbuja, contraste de la recibida (`ChatColors`) y cinco fondos del chat | **Portado**, a mano en parte: la burbuja aquí sigue en `ChatScreens.kt` (el reparto de `8fbc5ac`, sin portar, la sacó a `MessageBubble.kt`), así que sus hunks se aplicaron allí; el menú con "Denunciar este mensaje" se queda. Adaptado: los colores de `ChatColors` con el matiz rotado a la paleta índigo (mismo L* y croma, mismos contrastes); el motivo de marca del fondo "Nyx" es la luna del icono, no la burbuja con candado. Mismo fondo por defecto que Krypta. Docs de Krypta (`CLAUDE.md`, `HISTORIAL.md`) no aplican; manual, arquitectura y PRUEBAS-PENDIENTES §7.7 escritos aquí. Falta prueba en móvil. |
 | `0c054eb` | 12 oct 2026 | Versión del protocolo del contacto en «Verificar identidad»; Diagnóstico de 150 líneas | **Portado** en `a1c1883`, limpio. |
 | `d364c7e` | 12 oct 2026 | Docs: pruebas con dos móviles del 12 oct | **No aplica**: resultados de las pruebas de Krypta (`PRUEBAS-PENDIENTES.md`). |
 | `63d0032` | 11 oct 2026 | Docs: estado de la fase 3 de la auditoría interna | **Copiado** a `docs/krypta/AUDITORIA-interna-2026-10-11.md` en el refresco de este repaso. |

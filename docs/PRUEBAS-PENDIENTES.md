@@ -211,6 +211,12 @@ los ~30 ms extra.
 6. - [ ] **Lista vacía y Ajustes en claro y oscuro**: "Aún no tienes conversaciones" con la
      explicación del match y del alta por PeerID, separada del fondo; en Ajustes, el título de
      cada tarjeta legible sobre su descripción.
+7. - [ ] **Burbujas y fondos del chat** (portados de Krypta el 14 dic 2026), en claro y oscuro:
+     la cola sale abajo a la izquierda en las recibidas y a la derecha en las propias; una
+     recibida se distingue del fondo; una foto llena su burbuja con la hora encima; la barra de
+     una nota de voz propia se ve; pulsación larga en una recibida sigue ofreciendo **Denunciar
+     este mensaje**. Ajustes → Apariencia → Fondo del chat: los cinco cambian el fondo al
+     instante y "Nyx" sale de serie en una instalación nueva.
 
 ## 8. DCUtR directo en celular — **BLOQUEADO por hardware**
 

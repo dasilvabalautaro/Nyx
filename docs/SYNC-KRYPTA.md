@@ -65,6 +65,11 @@ después: el `.aar` no está en git.
 
 | Commit de Krypta | Fecha | Qué es | Aquí |
 | --- | --- | --- | --- |
+| `ec892c2` | 12 dic 2026 | Docs: la 9 (1.7.1) de Krypta aceptada en Play | **No aplica**: ficha de Krypta. |
+| `73818e1` | 12 dic 2026 | versionCode 9 / 1.7.1 de Krypta | **No aplica**: versión de Krypta. |
+| `a2a71fd` | 27 oct 2026 | Docs: transparencia GenAI (NLnet), postulación Restack y dossier técnico | **No aplica**: la postulación y la revisión externa son de Krypta. |
+| `dc019aa` | 18 oct 2026 | versionCode 8 / 1.7 de Krypta | **No aplica**: versión de Krypta. |
+| `913d8f8` | 18 oct 2026 | Una retirada del buzón a la vez (`Mutex`); archivos del buzón con la hora de depósito y llamada perdida con la del invite | **Portado** el 14 dic 2026: el código, con el parche sustituido; en el test, un import a mano y el constructor con `FakeBlocks`/`FakeLikes`. La retirada de **likes** queda dentro del mismo `Mutex`, porque va pegada a la del buzón y la piden los mismos disparadores. Docs de Nyx a mano (arquitectura, MANUAL §7.3, PRUEBAS-PENDIENTES §10.8, ayuda); especificación refrescada en `docs/krypta/`. Falta prueba en móvil. |
 | `8fbc5ac` | 12 oct 2026 | Auditoría del 12 oct (O-1…O-11): ack tras persistir también por ratchet, entrega directa con acuse (`/msg/1.1.0`), acuses de lectura acotados, contenido de los avisos, latido de 45 s, base abierta en la primera consulta, chat por tramos, y `ChatService`/`ChatViewModel`/`ChatScreens` repartidos | **Portado** el 14 dic 2026, por **fusión a tres bandas** (el script no entraba: 21 ficheros rechazados). `ChatService` tomó el lado de Krypta y lo propio de Nyx se rehízo en las piezas nuevas: el bloqueo es `blocked_peers` (`Outbox.requireNotBlocked` pasa a `suspend`, `Outbox.isBlocked` para los filtros), `block`/`unblock` y la guarda de `addContact` van a `ContactService`, borrar un contacto borra su like, y `fetchLikes`, `reportExcerpt` (ahora sobre `observeRecent`) y `observeBlocked` siguen en `ChatService`. Sin `ContactRepository.setBlocked` (O-3 aquí solo cubre verificar y el anuncio). La UI se repartió **sobre el código de Nyx**, declaración a declaración, porque el `MessageBubble.kt` de este commit es la burbuja de antes de `d820f5f`, ya portada aquí: se conservan la burbuja nueva, el menú de denuncia, el tablón y la navegación propia. Nuevo aquí: el aviso de **match** respeta «Contenido de los avisos». AAR regenerado; docs de Nyx (arquitectura, manual, política, CLAUDE.md, PRUEBAS-PENDIENTES §10) a mano; la auditoría copiada a `docs/krypta/`. 463 tests JVM y Go con `-race` en verde; falta prueba en móvil. |
 | `d820f5f` | 14 dic 2026 | Chat: burbuja con cola, foto/GIF dentro de la burbuja, contraste de la recibida (`ChatColors`) y cinco fondos del chat | **Portado**, a mano en parte: la burbuja aquí sigue en `ChatScreens.kt` (el reparto de `8fbc5ac`, aún sin portar entonces, la sacó a `MessageBubble.kt`), así que sus hunks se aplicaron allí —desde el porte de `8fbc5ac` vive ya en `MessageBubble.kt`—; el menú con "Denunciar este mensaje" se queda. Adaptado: los colores de `ChatColors` con el matiz rotado a la paleta índigo (mismo L* y croma, mismos contrastes); el motivo de marca del fondo "Nyx" es la luna del icono, no la burbuja con candado. Mismo fondo por defecto que Krypta. Docs de Krypta (`CLAUDE.md`, `HISTORIAL.md`) no aplican; manual, arquitectura y PRUEBAS-PENDIENTES §7.7 escritos aquí. Falta prueba en móvil. |
 | `0c054eb` | 12 oct 2026 | Versión del protocolo del contacto en «Verificar identidad»; Diagnóstico de 150 líneas | **Portado** en `a1c1883`, limpio. |
@@ -174,7 +179,13 @@ después: el `.aar` no está en git.
 Todo lo anterior a `dfc84fb` (main de Krypta el 21 ago 2026) está en el historial común: el
 `git log upstream/main --not HEAD` sale vacío, así que no hay deuda acumulada de antes.
 
-**Último repaso: 12 oct 2026.** El tip de Krypta en `main` es `0c054eb`. Decidió los 15 commits
+**Último repaso: 14 dic 2026.** El tip de Krypta en `main` es `d820f5f`. Decidió los 7 commits
+desde `0c054eb`: **3 portados** (`d820f5f`, la burbuja y los fondos; `8fbc5ac`, la auditoría de
+arquitectura y código del 12 oct, por fusión a tres bandas; `913d8f8`, la retirada del buzón en
+serie) y 4 de versiones y postulaciones de Krypta anotados como «no aplica». **AAR regenerado**;
+el nodo no cambia. El bucle de "Cómo se usa" no imprime nada.
+
+**Repaso anterior: 12 oct 2026.** El tip de Krypta en `main` es `0c054eb`. Decidió los 15 commits
 desde `a310ced`: **6 portados** (lo que salió de la auditoría interna del 11 oct: fase 1, protocolo
 v4, rediseño del linaje y la versión del contacto en «Verificar identidad»), los documentos de
 diseño, la especificación, la auditoría y los modelos formales **copiados** a `docs/krypta/`, y el

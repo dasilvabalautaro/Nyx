@@ -129,7 +129,12 @@ cuerpo binario. Tipos:
 
 **Recepción**: todo entra por `ChatService.onReceived`. El buzón **y el directo** son
 **ack-tras-persistir** (procesadores síncronos desde el hilo Go; solo se confirma lo que se
-guardó, y un error de persistencia se propaga en vez de tragarse como "no abre"), y un sobre
+guardó, y un error de persistencia se propaga en vez de tragarse como "no abre"). **Una sola
+retirada a la vez**: el wake, el ciclo WAN y el latido la piden por separado y `fetchMailbox` las
+pone en serie con un `Mutex` (la bandeja de likes va dentro, con el mismo disparador); en
+paralelo cada una bajaba el mismo lote (Krypta, 18 oct 2026). Un archivo del buzón lleva la hora
+de depósito del sobre que lo completa, y una llamada perdida la del invite, acotada a los 7 días
+del buzón. Un sobre
 **definitivamente** descartado (bloqueado, etiqueta rota, limitado) también se ack'ea para no
 crear un bucle de reentrega. Un remitente que no es contacto se descarta, salvo un `L`, que va
 a `LikeService`.
@@ -339,7 +344,7 @@ Herramientas: `cmd/nyx-report` (moderación sobre todas las cajas) y `cmd/peerid
 
 ## Pruebas
 
-- **JVM** (`./gradlew testDebugUnitTest`): 463 tests a 14 dic 2026. Cubren `ChatService`
+- **JVM** (`./gradlew testDebugUnitTest`): 467 tests a 14 dic 2026. Cubren `ChatService`
   (entrega, ack, bloqueo, reintento, borrado), `CallService` (dos extremos en memoria),
   `LikeService`, `ReportService`, ratchet (propiedades y concurrencia), migraciones, avatar
   (incluido un golden generado con el gemelo Python) y los contenidos de la Ayuda.

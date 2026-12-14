@@ -268,6 +268,11 @@ bloqueo de Nyx (463 en verde) y con los tests Go del acuse; **sin probar en ning
      Denunciar desde ese chat: el fragmento que enseña el diálogo son los 20 últimos.
 7. - [ ] **Arranque (O-8).** Abrir Nyx en frío varias veces y desde una notificación: abre sin pausa
      y con los datos.
+8. - [ ] **Retirada en serie y horas (Krypta `913d8f8`).** Que el otro mande un archivo de varios
+     MB con el receptor en segundo plano, y abrir Nyx. En el Diagnóstico, cada
+     `buzón: N mensaje(s) recogido(s)` sale **una vez**, no dos con la misma N a la vez. La burbuja
+     del archivo lleva la hora en que se mandó, no la de abrir la app, y una llamada que no sonó
+     queda como perdida a la hora en que llamaron, en su sitio entre los mensajes.
 
 ## Ya verificado en Nyx
 

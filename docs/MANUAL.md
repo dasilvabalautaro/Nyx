@@ -284,7 +284,8 @@ y llamadas sin servicios de notificación de Google. Para que funcione bien:
 - Hay además un latido cada ~2 minutos que reintenta la entrega. **Pero no lo arregla todo**:
   algunos móviles (comprobado en un TECNO con HiOS) congelan la app y suprimen también ese
   latido, y ahí los mensajes no se avisan hasta que abres Nyx. No se pierden: el nodo los guarda
-  hasta 7 días.
+  hasta 7 días. Las llamadas, en cambio, no suenan: al abrir la app aparecen como perdidas, a la
+  hora en que te llamaron.
 
 **Qué enseña un aviso.** Por defecto, quién escribe y el texto del mensaje, como cualquier
 mensajería. Ese texto **sale de Nyx**: se ve en la pantalla de bloqueo (según cómo tengas el

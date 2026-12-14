@@ -20,6 +20,10 @@ internal open class FakeSignalingBase(private val selfPeerId: String = "12D3KooW
 
     override suspend fun start() = Unit
     override suspend fun stop() = Unit
+    // Sin cuerpo por defecto en la interfaz desde O-11/O-7 (auditoría de Krypta del 12 oct 2026):
+    // los dobles lo ponen ellos.
+    override suspend fun setAllowedPeers(peers: String) = Unit
+    override fun setDirectProcessor(processor: suspend (fromPeerId: String, ciphertext: ByteArray) -> Boolean) = Unit
     override suspend fun announce(rendezvous: ByteArray) = Unit
     override suspend fun findPeers(rendezvous: ByteArray): List<String> = emptyList()
     override suspend fun bootstrap(): String? = null

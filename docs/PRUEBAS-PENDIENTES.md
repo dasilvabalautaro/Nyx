@@ -242,6 +242,33 @@ v10 y la app arranca con la conversación, su vista previa y «conectado».
 3. - [ ] Reinstalar uno (con su copia de seguridad) y escribirse. La conversación tiene que seguir, y
      en el chat del otro tiene que salir «La sesión con este contacto se ha reiniciado».
 
+## 10. Arreglos de la auditoría de Krypta del 12 oct 2026 (portados el 14 dic 2026) — **PENDIENTE**
+
+Porte de Krypta `8fbc5ac` ([krypta/AUDITORIA-2026-10-12.md](krypta/AUDITORIA-2026-10-12.md)):
+entrega directa con acuse, acuses de lectura acotados, contenido de los avisos, ventana del chat,
+latido de 45 s y `ChatService` repartido. Cubierto en la JVM con los tests de Krypta adaptados al
+bloqueo de Nyx (463 en verde) y con los tests Go del acuse; **sin probar en ningún móvil**.
+
+1. - [ ] **Acuse de la entrega directa (O-7).** Con los dos en línea, mandar un texto: debe salir
+     `→ enviado a …` en el emisor y `← mensaje de …` en el receptor, y **ninguna** línea
+     `entrante directo sin persistir`. Cortar la red del receptor un instante mientras el otro
+     escribe: lo que no llegue a guardarse tiene que acabar llegando por el buzón, sin duplicados.
+2. - [ ] **Convivencia con un build anterior (O-7).** Con uno en el build del 12 oct (solo habla
+     `/nyx/msg/1.0.0`) y el otro en el nuevo, escribirse en los dos sentidos: todo debe llegar.
+3. - [ ] **Bloqueo por la vía directa.** Bloquear al otro y que él escriba con los dos en línea: a
+     él le sale enviado, aquí no aparece nada ni suena nada (el sobre se confirma y se descarta).
+4. - [ ] **Acuses de lectura (O-2).** Abrir un chat con muchos recibidos: los ✓✓ del otro pasan a
+     «leído». Cerrar Nyx a la fuerza y volver a abrir el chat: **no** debe salir otro acuse.
+5. - [ ] **Contenido de los avisos (O-4).** En Ajustes → Contenido de los avisos, probar *Todo*,
+     *Solo nombre* y *Nada* con un mensaje real y el móvil bloqueado, y lo mismo con un **match**
+     (con *Nada*: «Tienes una novedad», sin nombre). Con el bloqueo de la app y *Todo*, el texto no
+     debe salir.
+6. - [ ] **Ventana del chat (O-9).** En un chat de más de 100 mensajes, subir arriba: cargan los
+     anteriores sin saltar. Tocar la cita de un mensaje antiguo no cargado: carga hasta él y salta.
+     Denunciar desde ese chat: el fragmento que enseña el diálogo son los 20 últimos.
+7. - [ ] **Arranque (O-8).** Abrir Nyx en frío varias veces y desde una notificación: abre sin pausa
+     y con los datos.
+
 ## Ya verificado en Nyx
 
 Por fecha, lo más reciente primero. El detalle está en

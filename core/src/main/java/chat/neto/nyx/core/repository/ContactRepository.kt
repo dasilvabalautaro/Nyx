@@ -40,4 +40,18 @@ interface ContactRepository {
         val current = findById(id) ?: return
         if (protocol > current.peerProtocol) upsert(current.copy(peerProtocol = protocol))
     }
+
+    // Escrituras de **un solo campo** (O-3 de docs/krypta/AUDITORIA-2026-10-12.md). [upsert]
+    // reescribe la fila entera tal como venga la copia, y una copia leída antes de un cambio lo
+    // deshacía: el anuncio de capacidades del ciclo WAN guardaba su instantánea después de
+    // enviar, y si en esos segundos el usuario verificaba al contacto, la verificación se perdía
+    // sin aviso. Cada operación toca ahora solo lo suyo. Sin cuerpo por defecto a propósito: un
+    // "leer y reescribir" aquí reintroduciría la misma ventana. (En Krypta también bloquear; aquí
+    // el bloqueo vive en `blocked_peers` y nunca pasó por esta fila.)
+
+    /** Marca (o desmarca) el contacto como verificado. No toca nada más. */
+    suspend fun setVerified(id: String, verified: Boolean)
+
+    /** Apunta que ya le anunciamos [protocol]; como `peerProtocol`, nunca baja. */
+    suspend fun markAnnounced(id: String, protocol: Int)
 }

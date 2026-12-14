@@ -562,12 +562,16 @@ checklist: [docs/PLAN-NYX.md](docs/PLAN-NYX.md); Play/UGC compliance:
 ## Module structure
 
 ```
-:app            Compose UI + ViewModels. NyxApplication (@HiltAndroidApp), MainActivity
+:app            Compose UI + ViewModels: ChatViewModel (list, chat, block, report),
+                CallViewModel, SettingsViewModel, DiscoveryViewModel, ProfileViewModel.
+                ui/NyxApp.kt (navigation + shared components), ui/ChatScreens.kt (chat
+                screen), ui/MessageBubble.kt (bubble + attachments). NyxApplication
+                (@HiltAndroidApp), MainActivity
                 (@AndroidEntryPoint, singleTop for notification deep-links),
                 NyxForegroundService (keeps node + wake alive with the UI closed),
                 IncomingNotifier (owns every user-facing alert; attached from the
                 Application so it exists even in a process revived by a receiver alone),
-                NyxNotifications, CallActionReceiver, Boot/HeartbeatReceiver,
+                NyxNotifications, NotificationPrivacy, CallActionReceiver, Boot/HeartbeatReceiver,
                 Media{Codec}Audio/VideoEngine, DiskFileStore + FileVault (attachments
                 encrypted at rest), avatar/AvatarRenderer (the only avatar piece that needs
                 android.graphics), product prefs (AgeGate, MyProfilePrefs, BoardNames,
@@ -587,7 +591,10 @@ checklist: [docs/PLAN-NYX.md](docs/PLAN-NYX.md); Play/UGC compliance:
 :native-bridge  Libp2pNode (Kotlin over the gomobile AAR), IdentityStore +
                 KeystoreKeyWrapper (Ed25519 identity wrapped by the Android Keystore),
                 BridgeCurve25519.
-:p2p-signaling  ChatService (domain orchestrator), CallService, LikeService, BoardService,
+:p2p-signaling  ChatService (encrypt → persist → send / receive → open → persist) and its
+                pieces, split in Krypta's 12 Oct 2026 audit: Outbox, FileTransfer,
+                ReadReceipts, CapabilityNegotiator, WanLoop, ContactService (add, verify,
+                block/unblock, delete), DiagnosticsLog, ProtocolGates. CallService, LikeService, BoardService,
                 ReportService, Ratchet/RatchetSessions/RatchetState, MailboxLabel (blind
                 mailbox), Padding, MessageEnvelope, AesGcmMessageCipher, RendezvousService,
                 DiscoveryTopic, SafetyNumber, IdentityBackup/BackupManager, Hkdf,
@@ -662,7 +669,10 @@ and sending reports), `gater.go`, `dial_ranker.go`, `conn_prune.go`. gomobile co
 AAR; Kotlin calls the generated `chat.neto.nyx.bridge.{Bridge, Node}` through `Libp2pNode`.
 
 - **Toolchain:** Go 1.26.4 (Homebrew), gomobile/gobind in `~/go/bin`, NDK 26.1.10909125,
-  go-libp2p **v0.48**. None of it is on PATH.
+  go-libp2p **v0.48**. None of it is on PATH. **By Dec 2026 Homebrew's `go` is 1.27.4** and
+  `build-aar.sh` refuses it (it prepends `/usr/local/bin`). The 1.26.4 is still in the Cellar:
+  symlink it as `go1.26.4` into any dir on `PATH` and run the script with
+  `GOTOOLCHAIN=go1.26.4+path` — Go switches to it without downloading anything.
 - **The AAR is not in git** (~79 MB): `.gitignore` excludes `native-bridge/libs/*.aar`. A fresh
   clone must run [native-bridge/libp2p/build-aar.sh](native-bridge/libp2p/build-aar.sh) before
   the first `:app:assembleDebug`. Same for `infra/nyx-node/dist/` and the node binary.
@@ -723,9 +733,15 @@ and their PeerIDs are in the box at the top of this file.
   (save inside the same transaction as the ratchet step; mutual exclusion per conversation).
   **Likes never use the ratchet** (strangers, no session), and a `Y` reply never wraps an `L`.
 - **The single inbound funnel is `ChatService.onReceived`** — messages, files, receipts and
-  call signals all pass there, so the block guard at its top covers them all. Ack contract:
-  definitively discarded envelopes are **acked** (return `null`, never throw) so the node
-  deletes them; only a transient persistence failure returns `false` and triggers redelivery.
+  call signals all pass there, so the block guard at its top covers them all. Ack contract,
+  **on both paths** (mailbox and, since the 14 Dec 2026 port of Krypta `8fbc5ac`, direct over
+  `/nyx/msg/1.1.0`): definitively discarded envelopes are **acked** (return `null`, never throw)
+  so the node deletes them / the sender stops; only a persistence failure returns `false` and
+  triggers redelivery — it must propagate, never be swallowed as "doesn't open" (O-1).
+- **Blocking is `blocked_peers`, not a contact column.** Krypta's O-3 ("write one column at a
+  time") covers `setVerified`/`markAnnounced` here; there is no `ContactRepository.setBlocked`.
+  The pieces that filter (`CapabilityNegotiator`, `ReadReceipts`) ask `Outbox.isBlocked`; the ones
+  that cut (`Outbox.requireNotBlocked`) are `suspend`.
 - **Anything that is a public commitment in every installed APK** — `DEFAULT_BOOTSTRAP`'s
   PeerIDs, the operator's report public key — is expensive to lose: back up `node.key` (and
   verify it with `cmd/peerid-check`) and the operator private key off the machine.
@@ -740,7 +756,7 @@ and their PeerIDs are in the box at the top of this file.
   `pointerInput` is cancelled and the release never sends; the chat input must be the
   `TextFieldState`-based `TextField`, the only stack that wires `commitContent` (keyboard
   GIFs/stickers); add `imePadding()` to screens with text fields.
-- **Navigation is state-based in `NyxApp`** (`ui/ChatScreens.kt`), age gate first, then an
+- **Navigation is state-based in `NyxApp`** (`ui/NyxApp.kt`), age gate first, then an
   active call, then the app lock. Screens opened from Settings (Help, Blocked) sit **before**
   `showSettings` in the `when` so "back" returns to Settings.
 - **`FLAG_SECURE` only on the chat screen** (`SecureScreenEffect`). The in-app capture

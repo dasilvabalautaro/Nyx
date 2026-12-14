@@ -3,7 +3,9 @@
 Copiados **tal cual, sin rebrandear**, de `upstream/main` de Krypta. Primero de `a310ced` (24 sep
 2026), al portar a Nyx el doble ratchet y el buzón ciego. Refrescados de `0c054eb` (12 oct 2026) al
 portar lo que salió de la auditoría interna: el protocolo v4, el rediseño del linaje, la fase 1 y
-sus modelos formales (`AUDITORIA-interna-2026-10-11.md` y `formal/` se añadieron entonces). El código portado los cita (`Ratchet.kt`,
+sus modelos formales (`AUDITORIA-interna-2026-10-11.md` y `formal/` se añadieron entonces). El 14 dic
+2026, al portar `8fbc5ac` y `913d8f8`, se añadió `AUDITORIA-2026-10-12.md` (arquitectura y código,
+O-1…O-11) y se refrescaron `ESPECIFICACION-protocolo.md` y `security-model.md`. El código portado los cita (`Ratchet.kt`,
 `RatchetSessions.kt`, `ChatService.kt`, `CallService.kt`…) para explicar **por qué** es como
 es, y sin ellos esas referencias no llevaban a ninguna parte.
 
@@ -12,7 +14,8 @@ sus fechas. Lo que vale para Nyx es el **protocolo** —ratchet, épocas, rellen
 etiquetas del buzón— porque el código es el mismo. Lo que difiere en Nyx está en los mensajes de
 commit con `Ported-from-Krypta` y en [../SYNC-KRYPTA.md](../SYNC-KRYPTA.md); lo más importante:
 
-- En Nyx el bloqueo vive en `blocked_peers`, no en `contacts.blocked`.
+- En Nyx el bloqueo vive en `blocked_peers`, no en `contacts.blocked`; por eso el O-3 de la
+  auditoría del 12 oct (escribir una columna cada vez) aquí cubre verificar y el anuncio, no bloquear.
 - La base de Nyx llega a v9 por su propio camino (v5 con `likes`/`blocked_peers`, v6 sin
   `sharedSecret`); las migraciones 6→7→8→9 son las mismas sentencias que en Krypta.
 - Los likes (sobre `L`) **no** van por el ratchet: van a desconocidos, sin sesión, con la

@@ -38,9 +38,9 @@ buzón de denuncias.
 |--------|-----------|-----------------|
 | `:app` | `chat.neto.nyx` | UI Compose, ViewModels, servicio en primer plano, avisos, motores de audio/vídeo, `AvatarRenderer`, preferencias de producto (`AgeGate`, `MyProfilePrefs`, `BoardNames`, `AppLock`, `ThemePreference`) |
 | `:core` | `chat.neto.nyx.core` | Dominio puro: interfaces, modelos y la lógica de decisión que merece test en JVM (`LikeState`, `ReportDraft`, `BoardCard`, la mitad Android-free del avatar) |
-| `:data` | `chat.neto.nyx.data` | Room sobre **SQLCipher** (v9), DAOs, migraciones, repositorios, clave de la base envuelta por el Keystore |
+| `:data` | `chat.neto.nyx.data` | Room sobre **SQLCipher** (v10, abierta en la primera consulta: `DeferredOpenHelperFactory`), DAOs, migraciones, repositorios, clave de la base envuelta por el Keystore |
 | `:native-bridge` | `chat.neto.nyx.nativebridge` | `Libp2pNode`: envoltorio Kotlin sobre el AAR gomobile de go-libp2p; identidad (`IdentityStore` + `KeystoreKeyWrapper`) |
-| `:p2p-signaling` | `chat.neto.nyx.p2p` | Orquestación: `ChatService`, `CallService`, `LikeService`, `BoardService`, `ReportService`, ratchet, rendezvous, cifrado, sobres, respaldo |
+| `:p2p-signaling` | `chat.neto.nyx.p2p` | Orquestación: `ChatService` (cifrar → persistir → enviar / recibir → abrir → persistir) y sus piezas `Outbox`, `FileTransfer`, `ReadReceipts`, `CapabilityNegotiator`, `WanLoop`, `ContactService`, `DiagnosticsLog`; `CallService`, `LikeService`, `BoardService`, `ReportService`, ratchet, rendezvous, cifrado, sobres, respaldo |
 
 ```
 :app ──► :core, :data, :p2p-signaling, :native-bridge
@@ -110,8 +110,12 @@ cuerpo binario. Tipos:
   que el nodo no distinga un acuse de un "hola" por el tamaño.
 
 ### Transporte
-1. **Directo**: stream `/nyx/msg/1.0.0` al PeerID del contacto (admite conexiones por relay,
-   `WithAllowLimitedConn`). La lectura entrante está acotada a 1 MiB.
+1. **Directo**: stream `/nyx/msg/1.1.0` al PeerID del contacto (admite conexiones por relay,
+   `WithAllowLimitedConn`). El receptor **guarda y luego contesta un acuse de 1 byte**; solo con
+   ese acuse queda `SENT`. Con un móvil anterior se negocia `/nyx/msg/1.0.0`, sin acuse. La
+   lectura entrante está acotada a 1 MiB. (O-7 de la auditoría de Krypta del 12 oct 2026,
+   portado el 14 dic 2026: antes un fallo al guardar en el receptor perdía el mensaje en
+   silencio.)
 2. **Buzón** si el directo falla: depósito en el **primer nodo que acepte**. Con contactos en
    protocolo ≥ 2 es **ciego** (`/nyx/mbx/put/2.0.0`): se deposita bajo
    `MailboxLabel = HKDF(secreto, "nyx-mbx:" ‖ semana ‖ sentido)`, sin PeerID de remitente ni de
@@ -123,8 +127,9 @@ cuerpo binario. Tipos:
    no despertaría al móvil.
 4. Si directo y buzón fallan, el mensaje queda `FAILED` y se puede reintentar (mismo id).
 
-**Recepción**: todo entra por `ChatService.onReceived`. El buzón es **ack-tras-persistir**
-(síncrono desde el hilo Go; solo se borra en el nodo lo que se guardó), y un sobre
+**Recepción**: todo entra por `ChatService.onReceived`. El buzón **y el directo** son
+**ack-tras-persistir** (procesadores síncronos desde el hilo Go; solo se confirma lo que se
+guardó, y un error de persistencia se propaga en vez de tragarse como "no abre"), y un sobre
 **definitivamente** descartado (bloqueado, etiqueta rota, limitado) también se ack'ea para no
 crear un bucle de reentrega. Un remitente que no es contacto se descarta, salvo un `L`, que va
 a `LikeService`.
@@ -248,15 +253,22 @@ comparación `>=`) y bloquean la **primera publicación**, no el primer arranque
 
 - **Servicio en primer plano** `NyxForegroundService` (`specialUse`, y `|microphone` durante
   una llamada; `START_STICKY`): mantiene el nodo y el wake con la app cerrada. Lo apoyan
-  `BootReceiver`, `HeartbeatReceiver` (alarma `setAndAllowWhileIdle` ~2 min → `pollOnce`, la
+  `BootReceiver`, `HeartbeatReceiver` (alarma `setAndAllowWhileIdle` ~2 min → `pollOnce`, que cabe en 45 s bajo un wake lock de 55 s; la
   red de seguridad cuando el OEM suspende la red con la pantalla apagada), un `WifiLock` y
   `kickWan()` en cada cambio de red.
 - **Avisos**: los posee `IncomingNotifier`, enganchado desde `NyxApplication.onCreate` (existe en
   **cualquier** arranque del proceso, también uno revivido solo por la alarma) mediante ganchos
   directos de `ChatService`, no un `SharedFlow`. `NyxNotifications`: `MessagingStyle` por
   contacto, `CallStyle` con `setFullScreenIntent` (único uso) para llamadas, canal de servicio
-  sin badge. Se calla solo la conversación que estás mirando.
-- **Navegación por estado** en `NyxApp` (`ui/ChatScreens.kt`), por orden de prioridad: puerta de
+  sin badge. Se calla solo la conversación que estás mirando. **Contenido de los avisos**
+  (`NotificationPrivacy`, Ajustes): Todo / Solo nombre / Nada; con el bloqueo de la app nunca
+  se enseña el texto, y la versión de la pantalla de bloqueo no lleva nombre ni texto. El aviso
+  de match lo respeta también (con «Nada» no dice con quién).
+- **ViewModels**: `ChatViewModel` (lista, chat, bloqueo y denuncia), `CallViewModel` (llamada),
+  `SettingsViewModel` (identidad, nodos, copia, diagnóstico), más `DiscoveryViewModel` y
+  `ProfileViewModel`. El chat carga **por tramos de 100** (`observeRecent`) y salta a una cita
+  antigua ampliando la ventana (`windowToInclude`).
+- **Navegación por estado** en `NyxApp` (`ui/NyxApp.kt`; la pantalla de chat en `ui/ChatScreens.kt` y la burbuja en `ui/MessageBubble.kt`), por orden de prioridad: puerta de
   edad → llamada en curso → bloqueo de la app → chat abierto → Ayuda → perfil → tablón →
   Bloqueados → Ajustes → lista de conversaciones. Ayuda y Bloqueados van antes que Ajustes
   para que "atrás" vuelva a Ajustes cuando se abrieron desde allí.
@@ -327,7 +339,7 @@ Herramientas: `cmd/nyx-report` (moderación sobre todas las cajas) y `cmd/peerid
 
 ## Pruebas
 
-- **JVM** (`./gradlew testDebugUnitTest`): 415 tests a 6 oct 2026. Cubren `ChatService`
+- **JVM** (`./gradlew testDebugUnitTest`): 463 tests a 14 dic 2026. Cubren `ChatService`
   (entrega, ack, bloqueo, reintento, borrado), `CallService` (dos extremos en memoria),
   `LikeService`, `ReportService`, ratchet (propiedades y concurrencia), migraciones, avatar
   (incluido un golden generado con el gemelo Python) y los contenidos de la Ayuda.

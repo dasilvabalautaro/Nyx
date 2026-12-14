@@ -281,8 +281,24 @@ y llamadas sin servicios de notificación de Google. Para que funcione bien:
 - Acepta la **excepción de ahorro de batería** que pide la app.
 - En móviles que cierran apps en segundo plano (Xiaomi, TECNO/Transsion, Huawei…), entra en
   **Ajustes → Recepción en segundo plano** y quita las restricciones del fabricante.
-- Aun así, Nyx revisa cada ~2 minutos por si algo se quedó sin avisar, así que en el peor caso
-  un mensaje tarda un par de minutos.
+- Hay además un latido cada ~2 minutos que reintenta la entrega. **Pero no lo arregla todo**:
+  algunos móviles (comprobado en un TECNO con HiOS) congelan la app y suprimen también ese
+  latido, y ahí los mensajes no se avisan hasta que abres Nyx. No se pierden: el nodo los guarda
+  hasta 7 días.
+
+**Qué enseña un aviso.** Por defecto, quién escribe y el texto del mensaje, como cualquier
+mensajería. Ese texto **sale de Nyx**: se ve en la pantalla de bloqueo (según cómo tengas el
+sistema) y lo pueden leer las apps con acceso a notificaciones, como la de un reloj. En
+**Ajustes → Contenido de los avisos** puedes elegir:
+
+- **Todo**: quién escribe y el mensaje.
+- **Solo nombre**: quién escribe y cuántos mensajes, sin el texto.
+- **Nada**: un único aviso "Nyx · Mensaje nuevo", sin decir de quién. El aviso de un match
+  dice solo "Tienes una novedad".
+
+Con el **bloqueo de la app** activado, el texto no se enseña nunca, elijas lo que elijas. Y en
+la pantalla de bloqueo, cuando el sistema oculta lo sensible, ni los mensajes ni los matches
+llevan nombre.
 
 ### 7.4 Copia de seguridad
 
@@ -309,6 +325,7 @@ Nyx no se copia en Google Drive; esta es la única copia posible.
 | **Red local** | Encontrar contactos en la misma WiFi como atajo. Desactivado por defecto: Nyx funciona por internet sin él |
 | **Bloqueo de la app** | Pedir huella, cara o el PIN del móvil para entrar, y cuándo volver a bloquear (al instante, 1 min o 5 min). Nyx no guarda ninguna contraseña. Activarlo y desactivarlo pide autenticarse |
 | **Privacidad** | Perfiles bloqueados |
+| **Contenido de los avisos** | Todo, Solo nombre o Nada ([§7.3](#73-recibir-con-la-app-cerrada)) |
 | **Apariencia** | Tema Sistema, Claro u Oscuro, al instante, y el fondo del chat: Liso, Puntos, Líneas, Nyx (lunas, candados y llaves muy tenues; el de por defecto) o Suave. Es una preferencia de este móvil: no se envía a nadie ni va en la copia |
 | **Red** | Lista de nodos de Nyx. Viene configurada; no hace falta tocarla |
 | **Recepción en segundo plano** | Probar un aviso y abrir los ajustes del sistema ([§7.3](#73-recibir-con-la-app-cerrada)) |

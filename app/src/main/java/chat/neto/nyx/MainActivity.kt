@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         // Preferencia de tema (claro/oscuro/sistema); por defecto sigue al sistema.
         ThemePreference.init(applicationContext)
         ChatWallpaperPreference.init(applicationContext)
+        NotificationPrivacy.init(applicationContext)
         openContactId = intent.getStringExtra(NyxNotifications.EXTRA_OPEN_CONTACT)
         // Android 13+ exige permiso en tiempo de ejecución para notificar mensajes nuevos.
         if (Build.VERSION.SDK_INT >= 33 &&

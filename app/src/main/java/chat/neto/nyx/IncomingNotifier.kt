@@ -78,6 +78,7 @@ class IncomingNotifier @Inject constructor(
         if (attached) return
         attached = true
         NyxNotifications.ensureChannels(context)
+        NotificationPrivacy.init(context)
         main.post {
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
@@ -121,7 +122,7 @@ class IncomingNotifier @Inject constructor(
     private suspend fun onMatch(like: chat.neto.nyx.core.model.Like) {
         val nombre = BoardNames.nameFor(context, like.peerId)
         val contacto = runCatching { chat.addContact(nombre, like.peerId) }.getOrNull() ?: return
-        NyxNotifications.notifyMatch(context, contacto.id, contacto.displayName)
+        NyxNotifications.notifyMatch(context, contacto.id, contacto.displayName, NotificationPrivacy.current(context))
     }
 
     /** La pantalla de chat declara qué conversación se está mirando (null al salir). */
@@ -134,11 +135,13 @@ class IncomingNotifier @Inject constructor(
         // Solo se calla si tienes ESA conversación delante; con la app abierta en la lista,
         // en ajustes o en otro chat sí avisa (heads-up), como cualquier mensajería.
         if (uiVisible && visibleConversationId == contact.id) return
-        val text = runCatching { chat.notificationText(contact, message) }
-            .getOrDefault("Mensaje nuevo")
+        val content = NotificationPrivacy.current(context)
+        // Si el texto no se va a enseñar, ni se descifra para el aviso.
+        val text = if (content != NotificationContent.NAME_AND_MESSAGE) "" else
+            runCatching { chat.notificationText(contact, message) }.getOrDefault("Mensaje nuevo")
         runCatching {
             NyxNotifications.notifyMessage(
-                context, contact.id, contact.displayName, text, message.timestamp,
+                context, contact.id, contact.displayName, text, message.timestamp, content,
             )
         }
     }
@@ -152,7 +155,9 @@ class IncomingNotifier @Inject constructor(
         if (state.phase == CallPhase.RINGING) {
             runCatching { NyxForegroundService.start(context) }
             startRinging()
-            NyxNotifications.notifyIncomingCall(context, state.contact?.displayName ?: "Contacto")
+            NyxNotifications.notifyIncomingCall(
+                context, state.contact?.displayName ?: "Contacto", NotificationPrivacy.current(context),
+            )
         } else {
             stopRinging()
             NyxNotifications.cancelCall(context)
